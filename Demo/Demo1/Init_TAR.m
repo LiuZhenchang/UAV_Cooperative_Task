@@ -17,16 +17,16 @@ TAR(2).x=700*2;
 TAR(2).y=250*2;
 TAR(2).xg=ceil(TAR(2).x/map.grid_size);   
 TAR(2).yg=ceil(TAR(2).y/map.grid_size);   
-TAR(2).vel_max=15;
-TAR(2).vel_current=[3;3];
+TAR(2).vel_max=8;
+TAR(2).vel_current=[0;0];
 TAR(2).yaw=pi;  
 
 TAR(3).x=100*2;
 TAR(3).y=200*2;
 TAR(3).xg=ceil(TAR(3).x/map.grid_size);   
 TAR(3).yg=ceil(TAR(3).y/map.grid_size);   
-TAR(3).vel_max=8;
-TAR(3).vel_current=[5;5];
+TAR(3).vel_max=4;
+TAR(3).vel_current=[0;0];
 TAR(3).yaw=0;    
 
 % TAR(4).x=435*2;

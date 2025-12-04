@@ -7,16 +7,16 @@ uav=UAV(i);
 tar=TAR(uav.TAR_id);
 
 %% 模糊权重调整
-    persistent fuzzy_adapter;
-    if isempty(fuzzy_adapter)
-        fuzzy_adapter=FuzzyMPCWeightAdapter2();
+    persistent track_adapter;
+    if isempty(track_adapter)
+        track_adapter=EnhancedUAVPathWeightFIS();
     end
     % 通过模糊逻辑得到被调整的权重
-    adjusted_weights = fuzzy_adapter.adjust_weights(UAV, i, tar, OBS); 
+    adjusted_weights = track_adapter.adjust_weights(UAV, i, tar, OBS,property); 
     % adjusted_weights=0;
 
     %% Para def
-    N=5;
+    N=5;  %uav.param_GA.gene_length;
     
     % control constraint def
     a_min=property.uav.acc_lim(1); a_max=property.uav.acc_lim(2);
@@ -64,13 +64,16 @@ tar=TAR(uav.TAR_id);
     %% PSO optimization
     [best_individual, ~] = particleswarm(fitnessFunc, 3*N, lb, ub, options);
     %% Result cal
-    [~,yaw_series,~,xyz,v_series,pitch_series]=Generate_Route_continous(uav,best_individual,1);
-    uav.xr=xyz(1);
-    uav.yr=xyz(2);
-    uav.zr=xyz(3);
+    [~,yaw_series,~,xyz,v_series,pitch_series]=Generate_Route_continous(uav,best_individual,N);
+    uav.xr=xyz(1,1);
+    uav.yr=xyz(1,2);
+    uav.zr=xyz(1,3);
     uav.vel_r=v_series(1);
     uav.theta_r=pitch_series(1);
     uav.yaw_r=yaw_series(1);
+    uav.predict_pos=xyz;
+    uav.predict_theta=pitch_series;
+    uav.predict_yaw=yaw_series;
 end
 
 %% Cost def
@@ -87,28 +90,33 @@ end
 
 %% 跟踪阶段的适应度函数值计算
 function results = evaluate_individual(individual, uav, N, tar, state_limits, OBS,map,time, obs_pos, obs_r, adjusted_weights,UAV)
-    [~, yaw_series, ~, xyz, v_series, pitch_series,u_for_uav] = Generate_Route_continous(uav, individual, N);
+    [position_series, yaw_series, ~, xyz, v_series, pitch_series,u_for_uav] = Generate_Route_continous(uav, individual, N);
     tar_pred=TAR_update(tar,map,N,time);
     xy_series = xyz(:, 1:2);
-    % [ rel_xy ] = ReferenceTrajectory(time.step,'c',-1,-1,-1,N,uav.index);
-    % J7 = sum((xy_series(:,1)-tar_pred.x_pred-rel_xy(:,1)).^2+(xy_series(:,2)-tar_pred.y_pred-rel_xy(:,2)).^2);  
-    J7 = sum(abs((xy_series(:,1)-tar.x).^2+(xy_series(:,2)-tar.y).^2-100));  %无人机周围10m的空域
-    JC = J_C(uav, xy_series);  %机间避撞
+    % [ rel_xy ] = ReferenceTrajectory(time.step,'c',-1,-1,-1,N,uav.index); 
+    J7 = sum(abs((xy_series(:,1)-tar.xpred(:)).^2+(xy_series(:,2)-tar.ypred(:)).^2-100));  %无人机周围10m的空域
+    JC = J_C(uav, position_series);  %机间避撞
     JD= (sum((xyz(:,3)-150).^2));  %高度保持
     J_ob=J_obstacle(tar_pred,xyz,OBS);  %障碍物不阻碍视线
     J_energy=sum(u_for_uav.^2,'all');  %能量效率代价
     J_co_view=J_cooperative_view(uav,UAV,xy_series,tar_pred,N);  %协同视角覆盖
 
-    [~, ~,vel_estimated_tar,vel_magnitude] = cal_Acceleration(tar.history_position(end-2:end,:));
+    [~, ~,~,vel_magnitude] = cal_Acceleration(tar.history_position(end-2:end,:));
     J_vel=sum((v_series-vel_magnitude(2)).^2);  %速度一致性
     J_angle_vel=0;  %环航跟踪目标
+    tar_pos_est_vel=[tar.history_position(end-2:end,:);[tar.xpred(:),tar.ypred(:)]];  %用于预测目标速度的目标位置序列
     if vel_magnitude(2)<state_limits.v_lim(1) && vel_magnitude(2)<uav.vel
         J_vel=sum((v_series-state_limits.v_lim(1)).^2);
-        circum_vel=v_series(1)*[cos(uav.theta)*cos(uav.yaw),cos(uav.theta)*cos(uav.yaw)]-vel_estimated_tar(2,:);  %环绕速度
-        circum_vel=norm(circum_vel);
-        rel_pos=[uav.x-tar.x,uav.y-tar.y];
-        rel_dist=norm(rel_pos);
-        circum_angle_vel_expected=circum_vel/rel_dist;
+
+        rel_pos=[xyz(:,1)-tar.xpred(:),xyz(:,2)-tar.ypred(:)];
+        
+        for cir_i=1:N
+            [~, ~,vel_estimated_tar,~] = cal_Acceleration(tar_pos_est_vel(cir_i+1:cir_i+3,:));
+            circum_vel(cir_i,:)=v_series(cir_i)*[cos(pitch_series(cir_i))*cos(yaw_series(cir_i)),cos(pitch_series(cir_i))*cos(yaw_series(cir_i))]-vel_estimated_tar(2,:);  %环绕速度
+            circum_vel_mag(cir_i)=norm(circum_vel(cir_i,:));            
+            rel_dist=norm(rel_pos(cir_i));
+            circum_angle_vel_expected(cir_i)=circum_vel_mag(cir_i)/rel_dist;
+        end
         rel_pos_prev=[xy_series(:,1)-tar_pred.xpred,xy_series(:,2)-tar_pred.ypred];
 
         rel_angle=atan2(rel_pos(2),rel_pos(1));
@@ -120,14 +128,10 @@ function results = evaluate_individual(individual, uav, N, tar, state_limits, OB
                 angle_diff(i) = angdiff(rel_angle_prev(i), rel_angle_prev(i-1));
             end
         end
-        J_angle_vel=sum((angle_diff(:)-circum_angle_vel_expected).^2);
+        J_angle_vel=sum((angle_diff(:)-circum_angle_vel_expected(:)).^2);
     end
     obj_value = -adjusted_weights.track*J7 -adjusted_weights.altitude*JD+adjusted_weights.collision*JC-adjusted_weights.vision*J_ob-2*J_angle_vel-8*J_vel-J_energy-100*J_co_view;
-    % obj_value = -3*J7 -0.8*JD-2*J_angle_vel-J_vel+0.2*JC-1*J_ob;
-    results.cost = -obj_value; 
-    % if J_ob~=0
-    %     1
-    % end   
+    results.cost = -obj_value;   
 
     % constraint cal
     [results.c, results.ceq] = vectorized_constraints(N, xyz, v_series, pitch_series, yaw_series, state_limits, obs_pos, obs_r, uav);

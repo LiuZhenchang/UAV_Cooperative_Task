@@ -18,7 +18,7 @@ for n=1:uav_num
     d=sqrt((UAV(i).x-UAV(n).x)^2+(UAV(i).y-UAV(n).y)^2);    % Calculate the distance between UAVs
 
     %% Information transmission begins when the distance between UAVs is less than the communication range
-    if d<UAV(n).com_distance
+    if d<UAV(n).com_distance && UAV(n).TAR_id==0
         member=member+1;
         uav.teammates(member,1)=n;                          % Recored the teammate index
         uav.teammates(member,2)=UAV(n).x;                   % Recored the teammate's x-coordinate
