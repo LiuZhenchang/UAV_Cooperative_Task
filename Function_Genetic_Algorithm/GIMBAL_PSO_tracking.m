@@ -3,7 +3,7 @@ function  [best_individual,uav]=GIMBAL_PSO_tracking(UAV,i,TAR,property)
     uav=UAV(i);
     tar=TAR(uav.TAR_id);
     % fprintf('start solving gimbal pso...\n');
-    N=uav.param_GA.gene_length;
+    N=5;  %uav.param_GA.gene_length;
     
     % control constraint def
     pg_min=property.uav.p_g_lim(1);pg_max=property.uav.p_g_lim(2);
@@ -37,10 +37,11 @@ function  [best_individual,uav]=GIMBAL_PSO_tracking(UAV,i,TAR,property)
     [best_individual, ~] = particleswarm(fitnessFunc, 3*N, lb, ub, options);
    
     %% next gimbal state cal
-    gimbal_series=Generate_Route_gimbal(uav,best_individual,1);
-    uav.phi_g_r=gimbal_series(1);
-    uav.theta_g_r=gimbal_series(2);
-    uav.psi_g_r=gimbal_series(3);
+    gimbal_series=Generate_Route_gimbal(uav,best_individual,N);
+    uav.phi_g_r=gimbal_series(1,1);
+    uav.theta_g_r=gimbal_series(1,2);
+    uav.psi_g_r=gimbal_series(1,3);
+    uav.predict_pos_gimbal=gimbal_series;
 end
     
 

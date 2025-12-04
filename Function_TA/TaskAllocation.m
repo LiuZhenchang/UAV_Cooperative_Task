@@ -1,49 +1,24 @@
-function UAV = TaskAllocation(UAV,TAR,tar_id,OBS) 
-% ta=matchpairs(distance_matrix,cost,target);  %用matlab内置函数求解线性任务分配
+function UAV = TaskAllocation(UAV,TAR,tar_id,OBS,expected_track_num) 
 
-%% 先判断需要的架数，再分配无人机
 tar=TAR(tar_id);
-
-N = size(tar.history_position, 1);
-if N < 3
-    warning('轨迹点少于3个，无法计算曲率');
-    return;
-end
-
-%先计算机动性，根据机动性确定需要的架数
-[~, acceleration_magnitude,~,vel_magnitude] = cal_Acceleration(tar.history_position(end-2:end,:));
-curvature = calculateCurvature(tar.history_position(end-2:end,:));
-value1 = adaptive_threshold(vel_magnitude,1);
-value2 = adaptive_threshold(acceleration_magnitude,2);
-value3 = adaptive_threshold(curvature,3);  
-
-weight1=1/3;
-weight2=1/3;
-weight3=1/3;
-
-flexibility_tar=weight1*value1+weight2*value2+weight3*value3;  %目标机动性量化
-flexibility_tar=flexibility_tar(2);
-
-if flexibility_tar<0.3
-    expected_track_num=1;
-elseif flexibility_tar<0.6
-    expected_track_num=2;
-else
-    expected_track_num=3;
-end
 
 %以无人机代价函数值为依据，分配无人机任务
 for i=1:size(UAV,2)
     if UAV(i).TAR_id==0
         J7 = sum(abs((UAV(i).x-tar.x).^2+(UAV(i).y-tar.y).^2-100));  %无人机周围半径10米的空域
         JC = J_C(UAV(i), [UAV(i).xg UAV(i).yg]);
-        JD=-8e-1*((UAV(i).z-150).^2);
+        JD = ((UAV(i).z-150).^2);
         tar_pred.ypred=tar.y;
         tar_pred.xpred=tar.x;
         J_ob=J_obstacle(tar_pred,[UAV(i).x UAV(i).y UAV(i).z],OBS);
-        obj_value(i) = 3*J7 -JD-0.1*JC+J_ob;
+
+        %参数取跟踪过程均值，旋翼：3.18 1.2 1.78 0.64，固定翼：3.76 1.2 1.8 0.64
+        obj_value(i) = 3.18*J7 +1.2*JD-1.78*JC+0.64*J_ob;
     else
         obj_value(i)=2e9;  %已有任务无人机，尽量不分配目标
+        if UAV(i).TAR_id==tar_id  %任务重分配中，对于在跟该目标的无人机，仍继续跟踪
+            expected_track_num=expected_track_num-1;
+        end
     end
 end
 

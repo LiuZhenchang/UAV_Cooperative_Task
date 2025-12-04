@@ -15,16 +15,19 @@ uav.xsg=uav.xg;                                             % Record the UAV x-p
 uav.ysg=uav.yg;                                             % Record the UAV y-position in grid coordinate
 [cover_grid,cover_num]=Seeker_Original(uav);                % Obtain grids covered by FOV
 
-for i=1:320  %视野外网格不确定度增长
-    for j=1:160
-        uav.uncer(i,j)=uav.uncer(i,j)+0.005;
-        if uav.uncer(i,j)>=1
-            uav.uncer(i,j)=1;
-        end
-    end
-end
+% for i=1:320   %如下两行比双循环快很多，时间复杂度由n^2到1
+%     for j=1:160
+%         uav.uncer(i,j)=uav.uncer(i,j)+0.005;
+%         if uav.uncer(i,j)>=1
+%             uav.uncer(i,j)=1;
+%         end
+%     end
+% end
+uav.uncer=uav.uncer+0.005;  %所有网格不确定度自动回升
+uav.uncer(uav.uncer>1)=1;  %上限限制为1
 
-for i=1:cover_num
+
+for i=1:cover_num  %被侦察网格不确定度减半
     xg=cover_grid(i,1);                                     % get current covered grid x-coordinate
     yg=cover_grid(i,2);                                     % get current covered grid y-coordinate
     uav.uncer(xg,yg)=0.5*uav.uncer(xg,yg);                  % update environment uncertainty of grid
@@ -65,6 +68,10 @@ for i=1:cover_num
             uav.proba(xg,yg)=Update_Probability(...         % Update target existance probability 
                 uav.proba,xg,yg,pd,pf,0);
         end
+    end
+
+    if uav.proba(xg,yg)>uav.max_proba
+        uav.max_proba=uav.proba(xg,yg);
     end
     
 end

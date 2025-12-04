@@ -1,28 +1,25 @@
 function J_sum_gimbal = Cost_Gimbal(uav,gimbal_series,TAR,UAV)
     
     JD=0;
-    N=uav.param_GA.gene_length;
+    N=5;  %uav.param_GA.gene_length;
     uav_predict=uav;
-    uav_predict.x=uav.xr;                                 % predictive state sequence in grid x-coordinate
-    uav_predict.y=uav.yr;                                 % predictive state sequence in grid y-coordinate
-    uav_predict.z=uav.zr; 
-    uav_predict.theta=uav.theta_r; 
-    uav_predict.yaw=uav.yaw_r;                           % predictive yaw sequence 
     %目标点和预测点在视场中
-    for i = 1:N
-        uav_predict.phi_g=gimbal_series(i,1);
-        uav_predict.theta_g=gimbal_series(i,2);
-        uav_predict.psi_g=gimbal_series(i,3);
-        [~,~,shifta(i),shiftb(i),A(i),B(i),C(i)]=ellipse_cal(uav_predict);
-        ellipse_center_x_world = uav_predict.x + shifta(i);
-        ellipse_center_y_world = uav_predict.y + shiftb(i);
-        rel_x = TAR.x - ellipse_center_x_world;
-        rel_y = TAR.y - ellipse_center_y_world;
-        rel_x_pred = TAR.xpred - ellipse_center_x_world;
-        rel_y_pred = TAR.ypred - ellipse_center_y_world;
-        ellipse_value(i) = A(i) * rel_x^2 + B(i) * rel_x * rel_y + C(i) * rel_y^2 ...
-                        +sum(A(i) * rel_x_pred.^2 + B(i) * rel_x_pred .* rel_y_pred + C(i) * rel_y_pred.^2);
-        JD = JD + ellipse_value(i) + 0.1*(rel_x^2 + rel_y^2);
+    for k = 1:N
+        uav_predict.phi_g=gimbal_series(k,1);
+        uav_predict.theta_g=gimbal_series(k,2);
+        uav_predict.psi_g=gimbal_series(k,3);
+        uav_predict.x=uav.predict_pos(k,1);
+        uav_predict.y=uav.predict_pos(k,2);
+        uav_predict.z=uav.predict_pos(k,3);
+        uav_predict.theta=uav.predict_theta(k); 
+        uav_predict.yaw=uav.predict_yaw(k); 
+        [~,~,shifta(k),shiftb(k),A(k),B(k),C(k)]=ellipse_cal(uav_predict);
+        ellipse_center_x_world = uav_predict.x + shifta(k);
+        ellipse_center_y_world = uav_predict.y + shiftb(k);
+        rel_x = TAR.xpred(k) - ellipse_center_x_world;
+        rel_y = TAR.ypred(k) - ellipse_center_y_world;
+        ellipse_value(k) = A(k) * rel_x^2 + B(k) * rel_x * rel_y + C(k) * rel_y^2;
+        JD = JD + ellipse_value(k) + 0.4*(rel_x^2 + rel_y^2);
     end
     % JD=JD/N;
     
@@ -32,6 +29,11 @@ function J_sum_gimbal = Cost_Gimbal(uav,gimbal_series,TAR,UAV)
         uav_predict.phi_g=gimbal_series(k,1);
         uav_predict.theta_g=gimbal_series(k,2);
         uav_predict.psi_g=gimbal_series(k,3);
+        uav_predict.x=uav.predict_pos(k,1);
+        uav_predict.y=uav.predict_pos(k,2);
+        uav_predict.z=uav.predict_pos(k,3);
+        uav_predict.theta=uav.predict_theta(k); 
+        uav_predict.yaw=uav.predict_yaw(k);
         [covered_grids,coverage_mask(:,:,k)] = gimbal_vision_coverage(uav_predict);
         if k==1
             covered_grids_1=covered_grids;
@@ -45,7 +47,7 @@ function J_sum_gimbal = Cost_Gimbal(uav,gimbal_series,TAR,UAV)
 
     % 视野重叠区域要小
     J10=0;
-    if ellipse_value(1)<1
+    if ellipse_value(1)<1  %目标在视野中才会考虑重叠的问题，否则以跟住为主
         co_flag=false;
         for i=1:size(UAV,2)
             if i==uav.index
@@ -109,16 +111,22 @@ function J_sum_gimbal = Cost_Gimbal(uav,gimbal_series,TAR,UAV)
     [~,~,~,target_vel] = cal_Acceleration(TAR.history_position(end-2:end,:));
     coop_uavs = count_cooperative_uavs(uav, UAV);  %协同无人机数量
     prob_mass = calculate_prob_mass(uav,covered_grids_1);  %计算目标存在概率质量
+    if ellipse_value(1)==0
+        tracking_quality=1;
+    else
+        tracking_quality = 0.6/ellipse_value(1);  %计算跟踪质量，接近1质量好
+    end
 
     % 调整权重
-    [w_target, w_prob, w_overlap] = weight_gimbal.adjust_weights(...
-        target_dist, target_vel(2), coop_uavs, prob_mass);
+    [w_target, w_prob, w_overlap, w_smooth] = weight_gimbal.adjust_weights(...
+        target_dist, target_vel(2), coop_uavs, prob_mass, tracking_quality);
 
     % 应用权重计算总代价
-    J_sum_gimbal = w_target * JD - w_prob * J9 + w_overlap * J10 + J_smooth;
+    J_sum_gimbal = w_target * JD - w_prob * J9 + w_overlap * J10 + w_smooth * J_smooth;
     % J_sum_gimbal = 3*JD-J9+J10;
 end
 
+%% 功能函数
 function coop_uavs = count_cooperative_uavs(uav, UAV)
     % 计算协同无人机数量
     coop_uavs = 0;

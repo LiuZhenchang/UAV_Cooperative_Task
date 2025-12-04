@@ -15,7 +15,8 @@ vel_max=property_tar.vel_lim(2);
 tar_stru=struct(...
     'x',0,'y',0,'xg',0,'yg',0,...                   % Define tar structure
     'vel_max',0,'vel_current',[0;0],'acc',2,...
-    'yaw',0,'yaw_rate',0,'flag',0,'id',0,'history_position',[],'history_search',[],'xpred',[],'ypred',[]);
+    'yaw',0,'yaw_rate',0,'flag',0,'id',0,'history_position',[],...
+    'history_search',[],'xpred',[],'ypred',[],'xgpred',[],'ygpred',[]);
 TAR(1:property_tar.num)=tar_stru;                   % Initialize targets structure array
 
 if property_tar.initflag==1                         % Initial automatically

@@ -133,7 +133,21 @@ for t = 1:max_search_steps
                     end
                     new_patch(i) = patch(ax, x_e, y_e, uav_colors(i,:), 'FaceAlpha', 0.4, 'EdgeColor', 'k', 'LineWidth', 1, 'HandleVisibility', 'off');
                 else
-                    new_patch(i) = patch(ax, x_e, y_e, uav_colors(i,:), 'FaceAlpha', 0.15, 'EdgeColor', uav_colors(i,:)', 'HandleVisibility', 'off');
+                    %圆锥形搜索视野显示
+                    uav_yaw=uav(i).search_state_history(t, 5);
+                    half_fov=deg2rad(120)/2;
+                    angles = linspace(uav_yaw - half_fov, uav_yaw + half_fov, 100);
+    
+                    % 圆锥边界点坐标
+                    max_range=150;  %150米
+                    x_cone = [xc, xc + max_range * cos(angles)];
+                    y_cone = [yc, yc + max_range * sin(angles)];
+                        
+                    % 闭合多边形（添加起点形成闭合区域）
+                    x_patch = [x_cone, xc];
+                    y_patch = [y_cone, yc];
+                        
+                    new_patch(i) = patch(ax, x_patch, y_patch, uav_colors(i,:), 'FaceAlpha', 0.15, 'EdgeColor', uav_colors(i,:)', 'HandleVisibility', 'off');
                 end
                     cumulative_fov_patches{i} = [cumulative_fov_patches{i}, new_patch];
             end
@@ -154,7 +168,7 @@ for t = 1:max_search_steps
         if isgraphics(new_surf(j))
             delete(new_surf(j));
         end
-        new_surf(j) = surf(ax, xo, yo, zo, 'FaceColor', [0.6 0.6 0.6], 'FaceAlpha', 0.2, 'EdgeColor', 'black');
+        new_surf(j) = surf(ax, xo, yo, zo, 'FaceColor', '#9d8252', 'FaceAlpha', 0.2);
         if j == 1 %仅第一个障碍物显示图例
             set(new_surf(j), 'DisplayName', 'Obstacle');
             all_legend_handles(end+1) = new_surf(j);

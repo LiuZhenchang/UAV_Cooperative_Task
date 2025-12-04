@@ -31,7 +31,7 @@ for i=1:TAR_num
     
     % 限制速度范围
     max_speed=TAR(i).vel_max;
-    min_speed=TAR(i).vel_max-1;
+    min_speed=-TAR(i).vel_max;
     speed = norm(TAR(i).vel_current);
     if speed > max_speed
         TAR(i).vel_current = TAR(i).vel_current / speed * max_speed;
@@ -67,7 +67,7 @@ for i=1:TAR_num
             avoid_strength = min(1, (obs_radius + 10 - dist_to_obs) / 10);
             
             % 累加避让方向
-            avoid_direction = avoid_direction + avoid_strength * avoid_dir;
+            avoid_direction = avoid_direction + avoid_strength * avoid_dir';
         end
     end
     
@@ -77,15 +77,19 @@ for i=1:TAR_num
         avoid_direction = avoid_direction / norm(avoid_direction);
         
         % 调整速度方向（混合原方向和避让方向）
-        TAR(i).vel_current = 0.7 * TAR(i).vel_current + 0.3 * norm(TAR(i).vel_current) * avoid_direction;
+        TAR(i).vel_current = 0.2 * TAR(i).vel_current + 0.8 * norm(TAR(i).vel_current) * avoid_direction;
         
         % 重新计算位置（沿新方向）
         new_pos = new_pos + TAR(i).vel_current' * time.delta;
         
         % 再次应用边界约束
         TAR(i).x  = min(max(new_pos(1), map.x_min+100), map.x_max-100);
-        TAR(i).y  = min(max(new_pos(2), map.y_min+50), map.y_max-50);
+        TAR(i).y  = min(max(new_pos(2), map.y_min+50), map.y_max-80);
+
     end    
+    %同时更新目标的网格坐标
+    TAR(i).xg=ceil(TAR(i).x/map.grid_size);
+    TAR(i).yg=ceil(TAR(i).y/map.grid_size);
 end
 end
 
