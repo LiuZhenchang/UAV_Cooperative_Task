@@ -1,6 +1,6 @@
 # UAV Cooperative Task
 
-A MATLAB simulation of cooperative search, target assignment, and camera-based tracking. Four UAVs first search a shared area, then split up to follow moving targets. Each UAV plans its flight path and camera-gimbal motion separately using nonlinear model predictive control.
+A MATLAB simulation of cooperative search, target assignment, and camera-based tracking. Six UAVs first search a shared area, then split up to follow moving targets. Each UAV plans its flight path and camera-gimbal motion separately using nonlinear model predictive control.
 
 [Quick start](#quick-start) · [Mission walkthrough](#mission-walkthrough) · [Scenario settings](#scenario-settings) · [Code guide](#code-guide) · [References](#references)
 
