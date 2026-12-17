@@ -1,6 +1,6 @@
 # UAV Cooperative Task
 
-A MATLAB simulation of cooperative search, target assignment, and camera-based tracking. Four UAVs first search a shared area, then split up to follow moving targets. Each UAV plans its flight path and camera-gimbal motion separately using nonlinear model predictive control (NMPC) with particle swarm optimization (PSO).
+A MATLAB simulation of cooperative search, target assignment, and camera-based tracking. Four UAVs first search a shared area, then split up to follow moving targets. Each UAV plans its flight path and camera-gimbal motion separately using nonlinear model predictive control.
 
 [Quick start](#quick-start) · [Mission walkthrough](#mission-walkthrough) · [Scenario settings](#scenario-settings) · [Code guide](#code-guide) · [References](#references)
 
@@ -52,7 +52,7 @@ Plot_UAV_Animation(map, GS, UAV_Coordinate, TAR, OBS)
 
 | Target probability | Search uncertainty |
 | --- | --- |
-| ![Saved probability map](Demo/Demo1/results/Probability_Data.png) | ![Saved uncertainty map](Demo/Demo1/results/Uncertainty_Data.png) |
+| [![Target probability over time](Demo/A9a.gif)](Demo/A9a.mp4) | [![Search uncertainty over time](Demo/A9c.gif)](Demo/A9c.mp4) |
 
 See the [saved trajectory plot](Demo/Demo1/results/UAV_Trajectory.png) alongside the [Demo 1 results](Demo/Demo1/results/). Individual runs may differ because the optimizer uses random samples.
 
@@ -72,14 +72,6 @@ Edit [Demo/Demo1/demo1.m](Demo/Demo1/demo1.m) to change the default mission. For
 
 The default configuration uses [Init_UAV.m](Demo/Demo1/Init_UAV.m), [Init_TAR.m](Demo/Demo1/Init_TAR.m), and [Init_OBS.m](Demo/Demo1/Init_OBS.m). Keep their entries consistent with the object counts. The tracking loop expects an assignment for every UAV.
 
-### Additional search scenarios
-
-| Scenario | Setup | Saved output |
-| --- | --- | --- |
-| [Demo 2](Demo/Demo2/demo2.m) | Five heterogeneous UAVs, stationary obstacles, 300 search steps | [Trajectories](Demo/Demo2/results/UAV_Trajectory1.png) |
-| [Demo 3](Demo/Demo3/demo3.m) | Five heterogeneous UAVs, moving obstacles, 300 search steps | [Animated trajectories](Demo/Demo3/results/UAV_Trajectory.gif) |
-
-These legacy scripts cover search only. Before running them with the current 3D planners, review the altitude, pitch-rate, and gimbal limits in Demo 1. The older scripts omit fields used by the shared planners, including `map.z_min`, `map.z_max`, and `property.uav.pitch_rate_lim`.
 
 ## Code guide
 
@@ -96,10 +88,15 @@ The default demo calls the PSO routines in `Function_Genetic_Algorithm/`. The [g
 
 ## References
 
-The search design builds on the first study. The camera projection and tracking objectives draw on the second.
+Ning Sun and Zhenchang Liu, “Event-triggered hybrid model predictive control for multi-target search and tracking by UAV swarms,” manuscript under revision for the *Journal of the Franklin Institute*.
 
-1. Z. Liu and M. Hao, “Heterogeneous unmanned aerial vehicles cooperative search approach for complex environments,” *Engineering Applications of Artificial Intelligence*, vol. 138, 109384, 2024.
-2. P. Tyagi, Y. Kumar, and P. B. Sujit, “NMPC-based UAV 3D target tracking in the presence of obstacles and visibility constraints,” *International Conference on Unmanned Aircraft Systems (ICUAS)*, pp. 858–867, 2021.
+```bibtex
+@unpublished{sun_event_triggered_mpc,
+  author = {Sun, Ning and Liu, Zhenchang},
+  title  = {Event-triggered hybrid model predictive control for multi-target search and tracking by {UAV} swarms},
+  note   = {Manuscript under revision for the Journal of the Franklin Institute}
+}
+```
 
 ## License
 
