@@ -1,45 +1,101 @@
-1、项目主要功能：本项目针对具有现实世界约束的动态和多目标环境中的无人机集群搜索跟踪任务，开发了一种混合模型预测控制系统。
+# UAV Cooperative Task
 
-2、环境依赖：matlab2023b及以上版本（本项目在该环境下进行开发）
+A MATLAB simulation of cooperative search, target assignment, and camera-based tracking. Four UAVs first search a shared area, then split up to follow moving targets. Each UAV plans its flight path and camera-gimbal motion separately using nonlinear model predictive control (NMPC) with particle swarm optimization (PSO).
 
-3、运行方式：在开发环境下打开项目工程文件，打开run\_demo.m代码文件，运行以得到仿真结果。
+[Quick start](#quick-start) · [Mission walkthrough](#mission-walkthrough) · [Scenario settings](#scenario-settings) · [Code guide](#code-guide) · [References](#references)
 
-4、参考文献：\[1].Liu Z, Hao M. Heterogeneous unmanned aerial vehicles cooperative search approach for complex environments\[J]. Engineering Applications of Artificial Intelligence, 2024, 138: 109384.
+[![Cooperative search trajectories from Demo 1](Demo/Demo1/results/UAV_Trajectory.png)](Demo/Demo1/results/UAV_Trajectory.png)
 
-\[2].Tyagi P, Kumar Y, Sujit P B. Nmpc-based uav 3d target tracking in the presence of obstacles and visibility constraints\[C]//2021 International Conference on Unmanned Aircraft Systems (ICUAS). IEEE, 2021: 858-867.
+**Mission videos** · [A15 (MP4, 6.2 MB)](Demo/A15.mp4) · [A16 (MP4, 6.9 MB)](Demo/A16.mp4)
 
-5、项目主要贡献：本项目提出的方法系统地集成了三个模型预测控制器，分别用于控制无人机的搜索、跟踪和云台指向，并辅以状态切换逻辑，实现了无缝稳定的状态转换。引入了一种模糊自适应权重优化策略，用于根据不同的任务环境动态调整成本函数的优先级，从而增强决策的鲁棒性。为了减轻计算负担，设计了一种事件触发机制，该机制仅在必要时基于视场边界、障碍物接近程度和高概率目标检测等触发条件重新计算控制动作，从而在保持性能的同时显著降低机载计算量。该方法明确地考虑了关键的运行约束，包括能见度限制、障碍物和无人机间碰撞规避、无人机机动性以及协同要求。
+The videos are prerecorded examples. Download them if GitHub does not offer inline playback.
 
-6、新增26个函数说明
+## Quick start
 
-|函数|所属文件夹|输入定义|输出定义|主要功能|
-|-|-|-|-|-|
-|check\_trigger\_conditions\_track|Demo|Input:      i - Index of current UAV in UAV array<br />Input:      UAV - Array of UAV structures containing all UAV information<br />|Output:     trigger\_flag - Boolean flag indicating whether trigger conditions are met<br />Output:     trigger\_type - String describing the type of trigger condition<br />|Check various trigger conditions for UAV decision-making during tracking phase. Determines when the UAV should replan its trajectory while tracking a target based on time, collision avoidance, boundary constraints, and field of view limits.<br />|
-|kalman\_tar\_pos|Demo|Input:      kalman\_filter - Kalman filter structure containing state (x), covariance (P), <br />&nbsp;                           transition matrix (F), process noise (Q), measurement matrix (H), <br />&nbsp;                           and measurement noise (R)<br />Input:      z - Measurement vector (observed target position)<br />|Output:     kalman\_filter - Updated Kalman filter structure with new state estimate<br />|Perform Kalman filter prediction and update steps for target position estimation.<br />&nbsp;            This function implements a standard Kalman filter with prediction and update phases<br />&nbsp;            to estimate target state (position and velocity) from noisy measurements.<br />|
-|Merge\_Search\_Info\_new|Function\_Communication|Input:      uav1 - UAV structure (receiving UAV)<br />Input:      uav2 - UAV structure (source UAV providing information)<br />|Output:     uav1 - Updated UAV structure with merged search information<br />|Update the search information of the UAV itself based on the communication content from another UAV. This function merges target existence probability and uncertainty maps from a neighboring UAV within a region defined by the neighbor's recent search history, improving collaborative search efficiency.<br />|
-|Merge\_Uncer|Function\_Communication|Input:      uncer1 - Environment uncertainty map from UAV1 (self)<br />Input:      uncer2 - Environment uncertainty map from UAV2 (source of information)<br />|Output:     uncer\_m - Merged environment uncertainty map<br />|Merge environment uncertainty maps from two UAVs by taking the minimum uncertainty value at each grid cell. This conservative approach assumes that the lower uncertainty value represents more reliable information.<br />|
-|Merge\_Proba|Function\_Communication|Input:      uav1 - UAV structure (self)<br />Input:      uav2 - UAV structure (source of information)<br />|Output:     proba - Merged target existence probability matrix<br />|Merge target existence probability from another UAV by combining field of view coverage information. This function integrates  non-overlapping areas from a neighboring UAV's probability map into the current UAV's probability map to improve collective target detection and tracking capabilities.<br />|
-|SearchPhaseWeightFIS|Function\_Genetic\_Algorithm|Input (adjust\_weights): uav - Current UAV structure<br />Input (adjust\_weights): UAV - Array of all UAV structures<br />Input (adjust\_weights): i - Index of current UAV<br />Input (adjust\_weights): time - Time structure with step and step\_max fields<br />|Output: adjusted\_weights - Structure with 6 adjusted weight values for search planning<br />|Fuzzy inference system for adjusting UAV weights during search phase. This system uses 3 input parameters (high probability area density,  number of cooperative UAVs, and time pressure) to calculate 6 output weight adjustments for UAV search path planning. It adaptively balances  between exploring high probability areas, unknown regions, collision  avoidance, cooperative search, field of view overlap suppression, and altitude keeping based on the current search scenario.<br />|
-|Creat\_Kalman|Function\_Initiate|None|Output:     kalman\_filter - Kalman filter structure with initialized parameters<br />|Create and initialize a Kalman filter structure for target tracking. This function sets up a constant velocity model Kalman filter with state vector \[x, y, vx, vy] and returns a structure with all necessary matrices and initial values for prediction and update steps.<br />|
-|Cost\_Gimbal|Function\_Objective|Input:      uav - UAV structure containing current state and prediction<br />Input:      gimbal\_series - Series of gimbal angles (Nx3: \[phi, theta, psi] for N steps)<br />Input:      TAR - Target structure with predicted positions (xpred, ypred)<br />Input:      UAV - Array of all UAV structures<br />|Output:     J\_sum\_gimbal - Total gimbal control cost<br />Output:     J\_G1 - Target tracking cost component<br />Output:     J\_G2 - High probability area coverage cost component<br />Output:     J\_G3 - Field of view overlap cost component<br />Output:     J\_G4 - Gimbal smoothness cost component<br />|Compute the cost function for gimbal control during target tracking. The cost includes target tracking error, coverage of high probability areas, field of view overlap with teammates, and gimbal movement smoothness. Weights for these components are adjusted by a fuzzy inference system.<br />|
-|gimbal\_vision\_coverage|Function\_Objective|Input:      uav\_predict - UAV structure containing predicted states (x, y, map parameters, etc.)<br />|Output:     covered\_grids - Matrix of covered grid indices \[column, row] (Nx2)<br />Output:     coverage\_mask - Boolean matrix (size of map grids) indicating coverage status<br />|Real-time calculation of grids covered by UAV field of view (elliptical model).<br />&nbsp;            This function computes which map grids are covered by the UAV's gimbal vision<br />&nbsp;            based on an elliptical projection model, considering the UAV's position,<br />&nbsp;            orientation, and gimbal angles.<br />|
-|GimbalWeightFIS|Function\_Objective|Input:       target\_dist - Distance to target (0-200 meters)<br />Input:       target\_speed - Speed of target (0-10 m/s)<br />Input:       coop\_uavs - Number of cooperative UAVs (0-3)<br />Input:       prob\_mass - Target existence probability mass (0-1)<br />Input:       tracking\_quality - Tracking quality index (0-1)<br />|Output:      w\_target - Weight for target in field of view (0-6.0)<br />Output:      w\_prob - Weight for high probability area coverage (0-3.0)<br />Output:      w\_overlap - Weight for field of view overlap penalty (0-2.0)<br />Output:      w\_smooth - Weight for motion smoothness (0-2.0)<br />|This class implements a fuzzy inference system (FIS) to adjust the weights for gimbal control in multi-UAV target tracking scenarios. It calculates optimal weight coefficients based on target characteristics, cooperative UAV information, probability mass, and tracking quality to balance between target tracking, area coverage, overlap avoidance, and motion smoothness.|
-|J\_5|Function\_Objective|Input:      uav - UAV structure containing UAV information and teammate data<br />Input:      position\_series - Predictive position sequence|Output:     APF\_value - Value of artificial potential field|Using the artificial potential field method to calculate the value of potential function between UAVs to maintain communication and collaboration during target search. This function encourages UAVs to stay within communication range and operate in high probability areas to improve search efficiency.|
-|J\_6|Function\_Objective|Input:      uav - UAV structure containing UAV information and teammate data<br />Input:      position\_series - Predictive position sequence<br />|Output:     APF\_value - Value of artificial potential field<br />|Using the artificial potential field method to calculate the value of potential function between UAVs to maintain appropriate overlap between fields of view for cooperative search. This function encourages UAVs to maintain overlap in their observation fields when operating in high probability areas to improve target detection and tracking capabilities.<br />|
-|J\_cooperative\_view|Function\_Objective|Input:      uav - Current UAV structure<br />Input:      UAV - Array of all UAV structures<br />Input:      xy\_series - Predicted position series of current UAV (N×2 matrix, each row is \[x,y])<br />Input:      tar\_pred - Target prediction structure with xpred and ypred fields (vectors of length N)<br />Input:      N - Prediction horizon (number of steps)<br />|Output:     J\_co\_view - Cooperative viewing angle cost<br />|Calculate cooperative viewing angle cost for multiple UAVs tracking the same target. This function optimizes the angular distribution between UAVs to maintain optimal observation angles and avoid overlapping or insufficient coverage of the target.<br />|
-|V1\_Plot\_SAT\_Trajectory|Function\_Plot|Input:        map                 Map structure<br />Input:        GS                  Ground station information<br />Input:        UAV                 UAVs structure array (expects .search\_state\_history \& .search\_ellipse\_history)<br />Input:        TAR                 Targets structure array (with trajectory\_history field)<br />Input:        OBS                 obstacles structure array (with trajectory\_history field)<br />|Output:      f -Figure handle<br />|Plot the drone's flight path and search area.<br />Draw an elliptical projection map and provide enhanced visualization. - Includes target and obstacle trajectories.|
-|check\_trigger\_conditions\_search|Function\_Search|Input:      i - Index of current UAV in UAV array<br />Input:      UAV - Array of UAV structures containing all UAV information<br />|Output:     trigger\_flag - Boolean flag indicating whether trigger conditions are met<br />Output:     trigger\_type - String describing the type of trigger condition<br />|Check various trigger conditions for UAV decision-making during search phase. Determines when the UAV should replan its trajectory based on time, probability, collision avoidance, boundary constraints, or assistance requests.|
-|Conical\_Seeker|Function\_Search|Input:      uav - UAV structure containing position (xg, yg), orientation (yaw),  map information (map\_grid\_size, proba matrix)<br />|Output:     cover\_grid - Matrix of grid indices covered by the FOV (N×2, each row is \[x\_grid, y\_grid])<br />Output:     cover\_num - Number of covered grids<br />|Calculate the grids covered by a conical field of view (FOV) of a UAV. This function determines which map grids fall within the UAV's sensor cone based on its position, orientation, FOV angle, and maximum detection range.<br />|
-|Search\_Grid|Function\_Search|Input:      uav - UAV structure containing position, sensor characteristics, and environmental maps<br />Input:      TAR - Target structure array containing target information<br />|Output:     uav - Updated UAV structure with modified uncertainty and probability maps<br />Output:     tar\_find - Matrix of discovered target information \[target\_index, x\_grid, y\_grid]<br />|Simulate UAV search process in current field of view (FOV) grids, update environmental uncertainty, target existence probabilities, and detect targets. This function handles probabilistic target detection with true positive and false alarm rates.<br />|
-|Track\_Grid|Function\_Search|Input:      uav - UAV structure containing position, sensor characteristics, and environmental maps<br />Input:      tar - Target structure containing current and predicted positions<br />|Output:     uav - Updated UAV structure with modified uncertainty and probability maps<br />|Simulate UAV tracking process by updating environmental uncertainty and target existence probabilities within the current field of view. This function handles target detection in tracking mode using gimbal vision coverage and probabilistic detection models, considering both current target position and predicted positions.<br />|
-|Update\_Probability|Function\_Search|Input:      p - Current probability matrix (map)<br />Input:      x - X-coordinate (grid index) of current grid<br />Input:      y - Y-coordinate (grid index) of current grid<br />Input:      pd - Detection probability (probability sensor detects target when target exists)<br />Input:      pf - False alarm probability (probability sensor reports target when no target exists)<br />Input:      b - Detection result (1: target detected, 0: no target detected)<br />|Output:     p\_update - Updated probability value<br />|Update the target existence probability in a grid using Bayesian updating rules. When a target is detected (b=1), applies Bayesian update with detection probability. When no target is detected (b=0), applies Bayesian update for missed detection and considers probability diffusion from neighboring grids.|
-|TAR\_Movement|Function\_System|Input:      TAR - Target structure array<br />Input:      time - Time structure with step and delta fields<br />Input:      map - Map structure with boundaries and grid size<br />Input:      OBS - Obstacle structure array<br />|Output:     TAR - Updated target structure array<br />|Update target positions with random acceleration, boundary constraints, and obstacle avoidance.  This function simulates realistic target motion with random velocity changes, boundary constraints, and obstacle avoidance behavior.|
-|adaptive\_threshold|Function\_TA|Input:      x - Input value for threshold calculation<br />Input:      type - Type of threshold (1: target speed coefficient, 2: acceleration, 3: trajectory curvature)<br />|Output:     value - Threshold coefficient value between 0 and 1<br />|Calculate adaptive threshold values using a sigmoid function with parameters adjusted for different types of inputs. This function maps input values to threshold coefficients based on target motion characteristics.<br />|
-|cal\_Acceleration|Function\_TA|Input:      position - N×2 matrix containing UAV position data \[x, y]<br />|Output:     acceleration - N×2 matrix, acceleration vectors \[ax, ay]<br />Output:     acceleration\_magnitude - N×1 vector, magnitude of acceleration<br />Output:     vel - N×2 matrix, velocity vectors \[vx, vy]<br />Output:     vel\_magnitude - N×1 vector, magnitude of velocity<br />|Calculate acceleration using central difference method from UAV position data. Computes velocity and acceleration vectors (2D) and their magnitudes.<br />|
-|cal\_manuver\_num|Function\_TA|Input:      TAR - Target structure array<br />Input:      tar\_id - ID of target to evaluate<br />|Output:     expected\_track\_num - Expected number of UAVs needed for tracking (1, 2, or 3)<br />|Calculate the expected number of UAVs required for tracking based on target maneuverability assessment. This function evaluates target motion characteristics (velocity, acceleration, curvature) to determine appropriate tracking resources.<br />|
-|calculateCurvature|Function\_TA|Input:      points - N×2 matrix containing x and y coordinates of trajectory points<br />|Output:     curvature - N×1 vector of curvature values (NaN for boundary points)<br />|Calculate trajectory curvature using the three-point method.  For interior points (excluding first and last), curvature is computed using coordinates of the point and its two adjacent points. Boundary points are assigned NaN values.<br />|
-|EnhancedUAVPathWeightFIS|Function\_TA|Input (adjust\_weights): UAV - UAV structure array<br />Input (adjust\_weights): index - Index of current UAV in array<br />Input (adjust\_weights): tar - Target structure<br />Input (adjust\_weights): OBS - Obstacle structure array<br />Input (adjust\_weights): property - Property structure containing UAV parameters<br />|Output: adjusted\_weights - Structure with 8 adjusted weight values for path planning<br />|Enhanced Multi-Input Multi-Output (MIMO) fuzzy inference system for UAV path weight adjustment. This system uses 7 input parameters (target proximity, speed, cooperative UAVs, occlusion level, collision risk, altitude error, and circular requirement) to calculate 8 output weight adjustments for UAV path planning. It adaptively adjusts weights for tracking, altitude keeping, collision avoidance, vision, energy efficiency, cooperative viewing, velocity consistency, and circular tracking based on complex operational scenarios.<br />|
-|TaskAllocation|Function\_TA|Input:      UAV - UAV structure array<br />Input:      TAR - Target structure array<br />Input:      tar\_id - Target ID to allocate<br />Input:      OBS - Obstacle structure array<br />Input:      expected\_track\_num - Expected number of UAVs needed for tracking<br />|Output:     UAV - Updated UAV structure array with allocated tasks<br />|Allocate UAV tasks to target tracking based on UAV cost function values. This function assigns available UAVs to track a specific target while considering obstacle avoidance, altitude constraints, and required tracking numbers. It uses a cost-based optimization approach to select the most suitable UAVs.<br />|
+Clone the `Jan_V` branch.
 
-7、后续工作展望：后续该项目会通过ROS1部署在异构无人机集群。
+```bash
+git clone --branch Jan_V --single-branch https://github.com/LiuZhenchang/UAV_Cooperative_Task.git
+cd UAV_Cooperative_Task
+```
 
+Use MATLAB R2023b or later with Optimization Toolbox, Global Optimization Toolbox (`particleswarm`), and Statistics and Machine Learning Toolbox (`pdist2`). Set MATLAB's **Current Folder** to the directory containing [run_demo.m](run_demo.m). Save your work before starting, as the demo clears the workspace and closes figures.
+
+Leave `demo_index = 1` in the launcher. Run these commands in the MATLAB Command Window.
+
+```matlab
+rng(42, 'twister')
+run_demo
+```
+
+The launcher sets the MATLAB path. Avoid adding the entire repository recursively because several scenarios define functions with identical names.
+
+Watch the search plot update every 10 steps. After the search, the Command Window lists the UAV–target assignments. When tracking finishes, [Plot_UAV_Animation.m](Function_Plot/Plot_UAV_Animation.m) replays both phases in one figure. The display switches from cumulative search coverage to the cameras' fields of view.
+
+## Mission walkthrough
+
+1. **Search for 100 steps.** Four UAVs exchange information within communication range and update grid maps of target probability and uncertainty. The five targets remain stationary during this phase.
+2. **Assign targets once.** [GetDistance.m](Function_TA/GetDistance.m) computes horizontal distances between UAVs and targets. [TaskAllocation.m](Function_TA/TaskAllocation.m) uses `matchpairs` to minimize the total assignment cost. With four UAVs and five targets, one target remains unassigned.
+3. **Track for 150 steps.** The targets start moving. Each UAV optimizes its flight controls and gimbal rates to follow its assigned target. The simulation records vehicle states and projected camera footprints for replay.
+
+To inspect a completed run, enter the following commands in the same MATLAB workspace.
+
+```matlab
+disp(ta_sorted)  % Columns are UAV index and target index
+Plot_UAV_Animation(map, GS, UAV_Coordinate, TAR, OBS)
+```
+
+| Target probability | Search uncertainty |
+| --- | --- |
+| ![Saved probability map](Demo/Demo1/results/Probability_Data.png) | ![Saved uncertainty map](Demo/Demo1/results/Uncertainty_Data.png) |
+
+These figures are stored in [Demo 1 results](Demo/Demo1/results/). Individual runs may differ because the optimizer uses random samples.
+
+## Scenario settings
+
+Edit [Demo/Demo1/demo1.m](Demo/Demo1/demo1.m) to change the default mission. For example, vary `property.uav.com_distance` while keeping the random seed fixed to compare coverage under different communication ranges.
+
+| Parameter | Default | MATLAB setting |
+| --- | --- | --- |
+| Horizontal search area | 1,600 × 800 m | `map.x_min`, `map.x_max`, `map.y_min`, `map.y_max` |
+| Altitude range | 0–250 m | `map.z_min`, `map.z_max` |
+| Grid cell width | 5 m | `map.grid_size` |
+| UAVs / targets / stationary obstacles | 4 / 5 / 6 | `property.uav.num`, `property.tar.num`, `property.obs.num` |
+| Communication range | 160 m | `property.uav.com_distance` |
+| Sampling interval | 1 s | `time.delta` |
+| Search / tracking steps | 100 / 150 | `time.step_max`, `tracking_step` |
+
+The default configuration uses [Init_UAV.m](Demo/Demo1/Init_UAV.m), [Init_TAR.m](Demo/Demo1/Init_TAR.m), and [Init_OBS.m](Demo/Demo1/Init_OBS.m). Keep their entries consistent with the object counts. The tracking loop expects an assignment for every UAV.
+
+### Additional search scenarios
+
+| Scenario | Setup | Saved output |
+| --- | --- | --- |
+| [Demo 2](Demo/Demo2/demo2.m) | Five heterogeneous UAVs, stationary obstacles, 300 search steps | [Trajectories](Demo/Demo2/results/UAV_Trajectory1.png) |
+| [Demo 3](Demo/Demo3/demo3.m) | Five heterogeneous UAVs, moving obstacles, 300 search steps | [Animated trajectories](Demo/Demo3/results/UAV_Trajectory.gif) |
+
+These legacy scripts cover search only. Before running them with the current 3D planners, review the altitude, pitch-rate, and gimbal limits in Demo 1. The older scripts omit fields used by the shared planners, including `map.z_min`, `map.z_max`, and `property.uav.pitch_rate_lim`.
+
+## Code guide
+
+| Component | Where to start |
+| --- | --- |
+| Scenario setup and vehicle initialization | [Demo](Demo/) and [Function_Initiate](Function_Initiate/) |
+| Search control and vehicle dynamics | [UAV_Companion_Computer.m](Function_System/UAV_Companion_Computer.m) and [Function_System](Function_System/) |
+| Camera footprint and map updates | [Function_Search](Function_Search/) and [Function_Communication](Function_Communication/) |
+| Search optimization | [UAV planner](Function_Genetic_Algorithm/RH_PSO_UAV.m) and [gimbal planner](Function_Genetic_Algorithm/RH_PSO_GIMBAL.m) |
+| Tracking optimization | [UAV planner](Function_Genetic_Algorithm/UAV_PSO_tracking.m) and [gimbal planner](Function_Genetic_Algorithm/GIMBAL_PSO_tracking.m) |
+| Objective functions and plots | [Function_Objective](Function_Objective/) and [Function_Plot](Function_Plot/) |
+
+The default demo calls the PSO routines in `Function_Genetic_Algorithm/`. The [genetic algorithm implementation](Function_Genetic_Algorithm/RH_GA.m) and [multi_ga_search](multi_ga_search/) are separate from this execution path.
+
+## References
+
+The search design builds on the first study. The camera projection and tracking objectives draw on the second.
+
+1. Z. Liu and M. Hao, “Heterogeneous unmanned aerial vehicles cooperative search approach for complex environments,” *Engineering Applications of Artificial Intelligence*, vol. 138, 109384, 2024.
+2. P. Tyagi, Y. Kumar, and P. B. Sujit, “NMPC-based UAV 3D target tracking in the presence of obstacles and visibility constraints,” *International Conference on Unmanned Aircraft Systems (ICUAS)*, pp. 858–867, 2021.
+
+## License
+
+See the [GNU General Public License, version 3](LICENSE).
