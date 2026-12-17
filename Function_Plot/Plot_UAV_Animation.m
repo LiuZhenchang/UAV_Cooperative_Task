@@ -25,34 +25,36 @@ view([10,50]);
 
 numUAVs = length(uav);
 numTargets = length(TAR);
+numObs = length(OBS);
 animation_pause_time = 0.05;
 
 uav_colors = [0, 1, 1;   % 'c'
               1, 1, 0;   % 'y'
               0, 1, 0;   % 'g'
               1, 0, 1;   % 'm'
-              0, 0, 1];  % 'b'
+              0, 0, 1;   % 'b'
+              1, 0, 0];  % 'r'
 
 %% MODIFIED SECTION: Initialize plot objects and prepare for detailed legend
 all_legend_handles = [];
 
-% Plot OBS
-if exist('OBS', 'var') && ~isempty(OBS)
-    numObs = length(OBS);
-    for j = 1:numObs
-        obs = OBS(j);
-        [xo, yo, zo] = cylinder(obs.r, 50);
-        xo = xo + obs.x; yo = yo + obs.y; zo = zo * 100;
-        temp_cyl = surf(ax, xo, yo, zo, 'FaceColor', [0.6 0.6 0.6], 'FaceAlpha', 0.2, 'EdgeColor', 'black');
-        if j == 1
-            set(temp_cyl, 'DisplayName', 'Obstacle');
-            all_legend_handles(end+1) = temp_cyl;
-        else
-            set(temp_cyl, 'HandleVisibility', 'off');
-        end
-        text(ax, obs.x, obs.y, 110, sprintf('OBS %d', j), 'FontName', 'Times New Roman', 'FontSize', 10, 'Color', 'k');
-    end
-end
+% Plot OBS 障碍物初始位置
+% if exist('OBS', 'var') && ~isempty(OBS)
+%     numObs = length(OBS);
+%     for j = 1:numObs
+%         obs = OBS(j);
+%         [xo, yo, zo] = cylinder(obs.r, 50);
+%         xo = xo + obs.x; yo = yo + obs.y; zo = zo * 100;
+%         temp_cyl = surf(ax, xo, yo, zo, 'FaceColor', [0.6 0.6 0.6], 'FaceAlpha', 0.2, 'EdgeColor', 'black');
+%         if j == 1  %仅第一个障碍物显示图例
+%             set(temp_cyl, 'DisplayName', 'Obstacle');
+%             all_legend_handles(end+1) = temp_cyl;
+%         else
+%             set(temp_cyl, 'HandleVisibility', 'off');
+%         end
+%         text(ax, obs.x, obs.y, 110, sprintf('OBS %d', j), 'FontName', 'Times New Roman', 'FontSize', 10, 'Color', 'k');
+%     end
+% end
 
 % Initialize UAV plots and create specific legend entries for each
 uav_points = gobjects(numUAVs, 1);
@@ -101,10 +103,13 @@ lgd.FontName = 'Times New Roman';
 
 
 %% phase search
-title(ax, 'Phase 1: Search', 'FontName', 'Times New Roman', 'FontSize', 18);
+title(ax, 'Search+Track', 'FontName', 'Times New Roman', 'FontSize', 18);
 
 max_search_steps = size(uav(1).search_state_history, 1);
 cumulative_fov_patches = cell(numUAVs, 1);
+
+new_patch = gobjects(numUAVs, 1);
+new_surf = gobjects(numObs, 1);
 
 for t = 1:max_search_steps
     for i = 1:numUAVs
@@ -122,8 +127,29 @@ for t = 1:max_search_steps
                 x_e = xc + a*cos(t_ellipse)*cos(rot_angle) - b*sin(t_ellipse)*sin(rot_angle);
                 y_e = yc + a*cos(t_ellipse)*sin(rot_angle) + b*sin(t_ellipse)*cos(rot_angle);
                 
-                new_patch = patch(ax, x_e, y_e, uav_colors(i,:), 'FaceAlpha', 0.15, 'EdgeColor', uav_colors(i,:)', 'HandleVisibility', 'off');
-                cumulative_fov_patches{i} = [cumulative_fov_patches{i}, new_patch];
+                if uav(i).search_state_history(t, 9)~=0
+                    if isgraphics(new_patch(i))
+                        delete(new_patch(i));
+                    end
+                    new_patch(i) = patch(ax, x_e, y_e, uav_colors(i,:), 'FaceAlpha', 0.4, 'EdgeColor', 'k', 'LineWidth', 1, 'HandleVisibility', 'off');
+                else
+                    %圆锥形搜索视野显示
+                    uav_yaw=uav(i).search_state_history(t, 5);
+                    half_fov=deg2rad(120)/2;
+                    angles = linspace(uav_yaw - half_fov, uav_yaw + half_fov, 100);
+    
+                    % 圆锥边界点坐标
+                    max_range=150;  %150米
+                    x_cone = [xc, xc + max_range * cos(angles)];
+                    y_cone = [yc, yc + max_range * sin(angles)];
+                        
+                    % 闭合多边形（添加起点形成闭合区域）
+                    x_patch = [x_cone, xc];
+                    y_patch = [y_cone, yc];
+                        
+                    new_patch(i) = patch(ax, x_patch, y_patch, uav_colors(i,:), 'FaceAlpha', 0.15, 'EdgeColor', uav_colors(i,:)', 'HandleVisibility', 'off');
+                end
+                    cumulative_fov_patches{i} = [cumulative_fov_patches{i}, new_patch];
             end
         end
     end
@@ -134,80 +160,97 @@ for t = 1:max_search_steps
             set(target_points(k), 'XData', target_traj_hist(end,1), 'YData', target_traj_hist(end,2), 'ZData', target_traj_hist(end,3));
         end
     end
+    %绘制动态障碍物
+    for j = 1:numObs
+        obs = OBS(j);
+        [xo, yo, zo] = cylinder(obs.r, 50);
+        xo = xo + obs.history_position(t,1); yo = yo + obs.history_position(t,2); zo = zo * 100;
+        if isgraphics(new_surf(j))
+            delete(new_surf(j));
+        end
+        new_surf(j) = surf(ax, xo, yo, zo, 'FaceColor', '#9d8252', 'FaceAlpha', 0.2);
+        if j == 1 %仅第一个障碍物显示图例
+            set(new_surf(j), 'DisplayName', 'Obstacle');
+            all_legend_handles(end+1) = new_surf(j);
+        else
+            set(new_surf(j), 'HandleVisibility', 'off');
+        end
+    end
+
     drawnow;
     pause(animation_pause_time);
 end
 % pause(0.5); 
 
 %% Transition between phases
-% Step 1: Clear search phase visuals (the cumulative patches)
-for i = 1:numUAVs
-    if ~isempty(cumulative_fov_patches{i}) && all(isgraphics(cumulative_fov_patches{i}))
-        delete(cumulative_fov_patches{i});
-    end
-end
-
-% Step 2: MODIFIED - Instead of hiding, rename legend entries and update style for Phase 2
-for i = 1:numUAVs
-    set(uav_search_area_legends(i), ...
-        'DisplayName', sprintf('UAV%d FOV', i), ...  
-        'FaceAlpha', 0.4, ...                        
-        'EdgeColor', 'k');                           
-end
+% % Step 1: Clear search phase visuals (the cumulative patches)
+% for i = 1:numUAVs
+%     if ~isempty(cumulative_fov_patches{i}) && all(isgraphics(cumulative_fov_patches{i}))
+%         delete(cumulative_fov_patches{i});
+%     end
+% end
+% 
+% % Step 2: MODIFIED - Instead of hiding, rename legend entries and update style for Phase 2
+% for i = 1:numUAVs
+%     set(uav_search_area_legends(i), ...
+%         'DisplayName', sprintf('UAV%d FOV', i), ...  
+%         'FaceAlpha', 0.4, ...                        
+%         'EdgeColor', 'k');                           
+% end
 
 
 %% phase tracking
-title(ax, 'Phase 2: Tracking', 'FontName', 'Times New Roman', 'FontSize', 18);
-
-% Reset trajectories for the tracking phase
-for i = 1:numUAVs
-    set(uav_trajs(i), 'XData', [], 'YData', [], 'ZData', []);
-end
-for k = 1:numTargets
-    set(target_trajs(k), 'XData', [], 'YData', [], 'ZData', []);
-end
-
-tracking_fov_handles = gobjects(numUAVs, 1);
-max_tracking_steps = size(uav(1).state_history, 1);
-
-for t = 1:max_tracking_steps
-    for i = 1:numUAVs
-        if t <= size(uav(i).state_history, 1)
-            traj = uav(i).state_history(1:t, 1:3);
-            set(uav_trajs(i), 'XData', traj(:,1), 'YData', traj(:,2), 'ZData', traj(:,3));
-            set(uav_points(i), 'XData', traj(end,1), 'YData', traj(end,2), 'ZData', traj(end,3));
-
-            if isgraphics(tracking_fov_handles(i))
-                delete(tracking_fov_handles(i));
-            end
-            if t <= size(uav(i).ellipse_history, 1)
-                a = uav(i).ellipse_history(t, 1); b = uav(i).ellipse_history(t, 2);
-                xc = uav(i).state_history(t, 1); yc = uav(i).state_history(t, 2);
-                rot_angle = uav(i).state_history(t, 8);
-
-                t_ellipse = linspace(0, 2*pi, 100);
-                x_e = xc + a*cos(t_ellipse)*cos(rot_angle) - b*sin(t_ellipse)*sin(rot_angle);
-                y_e = yc + a*cos(t_ellipse)*sin(rot_angle) + b*sin(t_ellipse)*cos(rot_angle);
-
-                tracking_fov_handles(i) = patch(ax, x_e, y_e, uav_colors(i,:), ...
-                    'FaceAlpha', 0.4, 'EdgeColor', 'k', 'LineWidth', 1, 'HandleVisibility', 'off');
-            end
-        end
-    end
-
-    for k = 1:numTargets
-        if t <= size(TAR(k).history_position, 1)
-            target_traj_hist = [TAR(k).history_position(1:t, :), zeros(t, 1)];
-            set(target_trajs(k), 'XData', target_traj_hist(:,1), 'YData', target_traj_hist(:,2), 'ZData', target_traj_hist(:,3));
-            set(target_points(k), 'XData', target_traj_hist(end,1), 'YData', target_traj_hist(end,2), 'ZData', target_traj_hist(end,3));
-        end
-    end
-
-    drawnow;
-    pause(animation_pause_time);
-end
+% title(ax, 'Phase 2: Tracking', 'FontName', 'Times New Roman', 'FontSize', 18);
+% 
+% % Reset trajectories for the tracking phase
+% for i = 1:numUAVs
+%     set(uav_trajs(i), 'XData', [], 'YData', [], 'ZData', []);
+% end
+% for k = 1:numTargets
+%     set(target_trajs(k), 'XData', [], 'YData', [], 'ZData', []);
+% end
+% 
+% tracking_fov_handles = gobjects(numUAVs, 1);
+% max_tracking_steps = size(uav(1).state_history, 1);
+% 
+% for t = 1:max_tracking_steps
+%     for i = 1:numUAVs
+%         if t <= size(uav(i).state_history, 1)
+%             traj = uav(i).state_history(1:t, 1:3);
+%             set(uav_trajs(i), 'XData', traj(:,1), 'YData', traj(:,2), 'ZData', traj(:,3));
+%             set(uav_points(i), 'XData', traj(end,1), 'YData', traj(end,2), 'ZData', traj(end,3));
+% 
+%             if isgraphics(tracking_fov_handles(i))
+%                 delete(tracking_fov_handles(i));
+%             end
+%             if t <= size(uav(i).ellipse_history, 1)
+%                 a = uav(i).ellipse_history(t, 1); b = uav(i).ellipse_history(t, 2);
+%                 xc = uav(i).state_history(t, 1); yc = uav(i).state_history(t, 2);
+%                 rot_angle = uav(i).state_history(t, 8);
+% 
+%                 t_ellipse = linspace(0, 2*pi, 100);
+%                 x_e = xc + a*cos(t_ellipse)*cos(rot_angle) - b*sin(t_ellipse)*sin(rot_angle);
+%                 y_e = yc + a*cos(t_ellipse)*sin(rot_angle) + b*sin(t_ellipse)*cos(rot_angle);
+% 
+%                 tracking_fov_handles(i) = patch(ax, x_e, y_e, uav_colors(i,:), ...
+%                     'FaceAlpha', 0.4, 'EdgeColor', 'k', 'LineWidth', 1, 'HandleVisibility', 'off');
+%             end
+%         end
+%     end
+% 
+%     for k = 1:numTargets
+%         if t <= size(TAR(k).history_position, 1)
+%             target_traj_hist = [TAR(k).history_position(1:t, :), zeros(t, 1)];
+%             set(target_trajs(k), 'XData', target_traj_hist(:,1), 'YData', target_traj_hist(:,2), 'ZData', target_traj_hist(:,3));
+%             set(target_points(k), 'XData', target_traj_hist(end,1), 'YData', target_traj_hist(end,2), 'ZData', target_traj_hist(end,3));
+%         end
+%     end
+% 
+%     drawnow;
+%     pause(animation_pause_time);
+% end
 
 %% Finalize
-title(ax, 'Mission Complete', 'FontName', 'Times New Roman', 'FontSize', 18);
+% title(ax, 'Mission Complete', 'FontName', 'Times New Roman', 'FontSize', 18);
 hold(ax, 'off');
 end

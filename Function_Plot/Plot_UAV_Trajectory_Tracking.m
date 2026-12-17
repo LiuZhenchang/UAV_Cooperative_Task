@@ -19,12 +19,13 @@ numUAVs = length(UAV_Coordinate); %numbers of uav
 N = size(UAV_Coordinate(1).state_history, 1);  %max tracking step
 
 
-uav_colors = [0, 1, 1;   % 'c'
-              1, 1, 0;   % 'y' 
-              0, 1, 0;   % 'g' 
-              1, 0, 1;   % 'm' 
-              0, 0, 1];  % 'b' 
-uav_markers = {'o', 'o', 'o', 'o', 'o'};
+uav_colors =  [0, 1, 1;   % 'c'
+              1, 1, 0;   % 'y'
+              0, 1, 0;   % 'g'
+              1, 0, 1;   % 'm'
+              0, 0, 1;   % 'b'
+              1, 0, 0];  % 'r' 
+uav_markers = {'o', 'o', 'o', 'o', 'o', 'o'};
 
 numTargets = length(TAR);
 target_color = 'r';

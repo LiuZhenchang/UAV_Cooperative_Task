@@ -30,7 +30,7 @@ GS.UAV_path=zeros(property.uav.num,2,time.step_max);            % Matrix to save
 GS.TAR_path=zeros(property.tar.num,2,time.step_max);            % Matrix to save targets path in different timestamps
 
 % Calculate initial map information
-c_n=0.3;                                                        % Peak height of target existance probability
+c_n=0.5;                                                        % Peak height of target existance probability
 v_n=50;                                                         % Peak width of target existance probability
 [~,target_num]=size(TAR);                                       % Obtain targets number
 for i=1:x_num

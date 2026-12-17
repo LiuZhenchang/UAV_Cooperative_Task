@@ -13,13 +13,14 @@ GS.search_count=GS.search_count+1;
 % Ground station starts to receive search information
 if GS.search_count*time.delta>GS.search_interval
     GS.search_num=GS.search_num+1;
+    GS.uncertainty=ones(320,160);
     for i=1:UAV_num
         if UAV(i).task==1
             GS.observation=GS.observation+UAV(i).obser;         % Update observation information matrix
             GS.uncertainty=...
                 Merge_Uncer(GS.uncertainty,UAV(i).uncer);       % Update environment uncertainty matrix
             GS.probability=...
-                Merge_Proba_Station(GS.probability,UAV(i));     % Update target existance probability matrix
+                Merge_Proba_Station(GS.probability,UAV(i),GS.uncertainty);     % Update target existance probability matrix0
             GS.search_grid(i,1,GS.search_num)=UAV(i).xs;
             GS.search_grid(i,2,GS.search_num)=UAV(i).ys;
             GS.search_grid(i,3,GS.search_num)=UAV(i).z;

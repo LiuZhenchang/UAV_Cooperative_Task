@@ -1,8 +1,11 @@
 %********************************************************************
-% Discription:  Merging the environment uncertainty
-% input:        uncer1              UAV1 (Self)
-% input:        uncer2              UAV2 (source of information)
-% putput:       uncer_m             Merged environment uncertainty
+% Function: Merge_Uncer
+% Description: Merge environment uncertainty maps from two UAVs by taking the minimum
+%              uncertainty value at each grid cell. This conservative approach assumes
+%              that the lower uncertainty value represents more reliable information.
+% Input:      uncer1 - Environment uncertainty map from UAV1 (self)
+% Input:      uncer2 - Environment uncertainty map from UAV2 (source of information)
+% Output:     uncer_m - Merged environment uncertainty map
 %********************************************************************
 function uncer_m = Merge_Uncer(uncer1,uncer2)
 [x_num,y_num]=size(uncer1);
@@ -14,4 +17,3 @@ for i=1:x_num
     end
 end
 end
-

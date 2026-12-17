@@ -1,32 +1,104 @@
-**1.项目主要功能**：本项目实现了一个多无人机协同轨迹优化系统，采用NMPC架构构建优化问题，并基于matlab官方粒子群优化工具（PSO）求解控制量，并在仿真结束后可视化代码运行结果。本项目适用于多目标搜索、路径规划与智能体任务分配等场景。
+# UAV Cooperative Task
 
-**2.环境依赖**：matlab2023b及以上版本（本项目在该环境下进行开发）及Optimization Toolbox。
+A MATLAB simulation of cooperative search, target assignment, and camera-based tracking. Four UAVs first search a shared area, then split up to follow moving targets. Each UAV plans its flight path and camera-gimbal motion separately using nonlinear model predictive control.
 
-**3.运行方式**：在开发环境下打开项目工程文件，打开run_demo.m代码文件，设置demo_index=1并运行以得到仿真结果。
+[Quick start](#quick-start) · [Mission walkthrough](#mission-walkthrough) · [Scenario settings](#scenario-settings) · [Code guide](#code-guide) · [References](#references)
 
-**4.参考文献**：\[1\].Liu Z, Hao M. Heterogeneous unmanned aerial vehicles cooperative search approach for complex environments\[J\]. Engineering Applications of Artificial Intelligence, 2024, 138: 109384.
+<p align="center">
+  <a href="Demo/A15.mp4"><img src="Demo/A15.gif" width="80%" alt="Top-down view of UAV trajectories and camera coverage" /></a><br />
+  <a href="Demo/A15.mp4">2D coverage and trajectories</a>
+</p>
 
-\[2\].Tyagi P, Kumar Y, Sujit P B. Nmpc-based uav 3d target tracking in the presence of obstacles and visibility constraints\[C\]//2021 International Conference on Unmanned Aircraft Systems (ICUAS). IEEE, 2021: 858-867.
+<p align="center">
+  <a href="Demo/A16.mp4"><img src="Demo/A16.gif" width="80%" alt="3D view of UAV flight paths and obstacles" /></a><br />
+  <a href="Demo/A16.mp4">3D flight paths</a>
+</p>
 
-**5.项目主要贡献：**本项目分为两个阶段，即目标点的搜索与跟踪。搜索阶段主要参考文献\[1\]中的相关工作。在其基础上，本项目将无人机运动模型由二维质点离散模型转化为三维质点连续模型，使得模型更接近真实无人机工作环境。并且基于matlab官方工具箱进行求解，能够较好地考虑约束与搜索目标。此外，在搜索阶段考虑了相机云台的运动及视场投影（视场投影的定义和计算主要参考了参考文献\[2\]），并针对相机云台的运动定义了连续运动学模型，通过解耦无人机和云台的决策较好地平衡了求解代价和求解精度。在搜索阶段运行结束后，基于matlab官方求解整数规划的函数进行了任务分配求解，之后则进行第二阶段，即跟踪阶段。该阶段主要参考文献\[2\]中的相关工作。为了实现搜索与跟踪阶段较好地统一，该部分依旧基于连续的无人机质点运动模型及相机云台模型和模型预测控制框架构建优化问题，并采用PSO工具求解。而基于参考文献\[2\]设计了相关的跟踪代价函数。
+Select either preview to open the full-resolution MP4. These recordings illustrate a separate mission scenario from the four-UAV demo below.
 
-**6.新增代码文件的输入输出接口定义及主要功能：**
-| 函数                       | 所属文件夹                      | 输入定义                                                                                                 | 输出定义                                                                                                                      | 主要功能                               |
-|--------------------------|----------------------------|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|------------------------------------|
-| Generate_Route_continous | Function_Genetic_Algorithm | uav：无人机结构体；<br>individual：无人机被决策量；<br>N:预测时域长度                                                       | position_series:离散的三维坐标序列；<br>yaw_series:离散的偏航角序列；<br>flag:标志位；<br>xyz:连续的三维坐标序列；<br>v_series:速度序列；<br>pitch_series:俯仰角序列 | 实现预测时域内基于连续<br>质点运动学的无人机状态预测       |
-| Generate_Route_gimbal    | Function_Genetic_Algorithm | uav：无人机结构体；<br>u0：云台被决策量；<br>N:预测时域长度                                                                | gimbal_series:相机云台<br>的三个欧拉角序列                                                                                            | 实现预测时域内基于连续质点运动学的相机云台状态预测          |
-| RH_PSO_UAV               | Function_Genetic_Algorithm | map:地图结构体；<br>uav:无人机结构体；<br>OBS:障碍物结构体；<br>property:属性结构体                                           | obj_data:最优搜索代价矩阵；<br>best_individual:最优决策变量；<br>uav:无人机结构体                                                               | 实现基于MPC和PSO的无人机搜索阶段的无人机决策和路径规划问题求解 |
-| RH_PSO_GIMBAL            | Function_Genetic_Algorithm | uav:无人机结构体；<br>property:属性结构体；<br>next_state:预测的无人机下一时刻状态                                            | uav:无人机结构体<br>best_individual:最优决策变量；                                                                                     | 实现基于MPC和PSO的无人机搜索阶段的相机云台决策问题求解     |
-| UAV_PSO_tracking         | Function_Genetic_Algorithm | UAV:无人机结构体；<br>i:无人机序号；<br>TAR:目标点结构体；<br>property:属性结构体；<br>map:地图结构体；<br>OBS:障碍物结构体；<br>time:时间结构体 | best_individual:最优决策变量；<br>uav:无人机结构体                                                                                     | 实现基于MPC和PSO的无人机跟踪阶段的无人机决策和路径规划问题求解 |
-| GIMBAL_PSO_tracking      | Function_Genetic_Algorithm | UAV:无人机结构体；<br>i:无人机序号；<br>TAR:目标点结构体；<br>property:属性结构体；                                            | best_individual:最优决策变量；<br>uav:无人机结构体                                                                                     | 实现基于MPC和PSO的无人机跟踪阶段的相机云台决策问题求解     |
-| Cost_Gimbal              | Function_Objective         | uav：无人机结构体；<br>gimbal_series：云台决策变量序列；<br>TAR：目标点结构体                                                 | JD：相机云台跟踪代价                                                                                                               | 求解跟踪阶段相机云台视场代价                     |
-| Plot_UAV_Animation       | Function_Plot              | map:地图结构体；<br>GS:地面站结构体；<br>uav:无人机结构体；<br>TAR:目标点结构体；<br>OBS:障碍物结构体                                 | f:图窗句柄                                                                                                                    | 绘制动态图像以实现仿真结束后<br>的可视化             |
-| Detect_Cover_Grid_gimbal | Function_Search            | uav:无人机结构体；<br>property:属性结构体；<br>next_state:预测的无人机下一时刻状态                                            | detect_table_output:<br>已搜索的网格信息                                                                                          | 计算当前时刻相机云台覆盖的网格信息                  |
-| ellipse_cal              | Function_Search            | uav：无人机结构体；                                                                                          | ai:椭圆半长轴；<br>bi:椭圆半短轴；<br>shifta:椭圆中心相比于无人机坐标在x方向上的偏移；<br>shiftb:椭圆中心相比于无人机坐标在y方向上的偏移；<br>A,B,C:椭圆标准方程的三个系数               | 计算当前时刻相机云台覆盖的椭圆参数                  |
-| Seeker_Center_Ellipse    | Function_Search            | uav：无人机结构体；                                                                                          | cover_grid:相机云台覆盖网格信息；<br>cover_num:相机云台覆盖网格数                                                                             | 计算当前时刻相机云台覆盖的网格信息及数目               |
-| System_Dynamics_Gimbal   | Function_System            | u:相机云台控制输入                                                                                           | dx:当前时刻云台欧拉角导数                                                                                                            | 基于相机云台转动模型计算当前<br>时刻导数             |
-| System_Dynamics_Uav      | Function_System            | x:无人机状态；<br>u:无人机控制输入                                                                                | dx:当前时刻无人机状态导数                                                                                                            | 基于三位质点运动学模型计算当前时刻无人机状态导数           |
-| TAR_update               | Function_System            | tar:目标点结构体；<br>map:地图结构体；<br>N:预测时域；<br>time:时间结构体                                                   | tar_pred:预测时域的目标点<br>坐标                                                                                                   | 计算预测时域内目标点坐标                       |
+## Quick start
+
+Clone the `Jan_V` branch.
+
+```bash
+git clone --branch Jan_V --single-branch https://github.com/LiuZhenchang/UAV_Cooperative_Task.git
+cd UAV_Cooperative_Task
+```
+
+Use MATLAB R2023b or later with Optimization Toolbox, Global Optimization Toolbox (`particleswarm`), and Statistics and Machine Learning Toolbox (`pdist2`). Set MATLAB's **Current Folder** to the directory containing [run_demo.m](run_demo.m). Save your work before starting, as the demo clears the workspace and closes figures.
+
+Leave `demo_index = 1` in the launcher. Run these commands in the MATLAB Command Window.
+
+```matlab
+rng(42, 'twister')
+run_demo
+```
+
+The launcher sets the MATLAB path. Avoid adding the entire repository recursively because several scenarios define functions with identical names.
+
+Watch the search plot update every 10 steps. After the search, the Command Window lists the UAV–target assignments. When tracking finishes, [Plot_UAV_Animation.m](Function_Plot/Plot_UAV_Animation.m) replays both phases in one figure. The display switches from cumulative search coverage to the cameras' fields of view.
+
+## Mission walkthrough
+
+1. **Search for 100 steps.** Four UAVs exchange information within communication range and update grid maps of target probability and uncertainty. The five targets remain stationary during this phase.
+2. **Assign targets once.** [GetDistance.m](Function_TA/GetDistance.m) computes horizontal distances between UAVs and targets. [TaskAllocation.m](Function_TA/TaskAllocation.m) uses `matchpairs` to minimize the total assignment cost. With four UAVs and five targets, one target remains unassigned.
+3. **Track for 150 steps.** The targets start moving. Each UAV optimizes its flight controls and gimbal rates to follow its assigned target. The simulation records vehicle states and projected camera footprints for replay.
+
+To inspect a completed run, enter the following commands in the same MATLAB workspace.
+
+```matlab
+disp(ta_sorted)  % Columns are UAV index and target index
+Plot_UAV_Animation(map, GS, UAV_Coordinate, TAR, OBS)
+```
+
+| Target probability | Search uncertainty |
+| --- | --- |
+| [![Target probability over time](Demo/A9a.gif)](Demo/A9a.mp4) | [![Search uncertainty over time](Demo/A9c.gif)](Demo/A9c.mp4) |
+
+See the [saved trajectory plot](Demo/Demo1/results/UAV_Trajectory.png) alongside the [Demo 1 results](Demo/Demo1/results/). Individual runs may differ because the optimizer uses random samples.
+
+## Scenario settings
+
+Edit [Demo/Demo1/demo1.m](Demo/Demo1/demo1.m) to change the default mission. For example, vary `property.uav.com_distance` while keeping the random seed fixed to compare coverage under different communication ranges.
+
+| Parameter | Default | MATLAB setting |
+| --- | --- | --- |
+| Horizontal search area | 1,600 × 800 m | `map.x_min`, `map.x_max`, `map.y_min`, `map.y_max` |
+| Altitude range | 0–250 m | `map.z_min`, `map.z_max` |
+| Grid cell width | 5 m | `map.grid_size` |
+| UAVs / targets / stationary obstacles | 4 / 5 / 6 | `property.uav.num`, `property.tar.num`, `property.obs.num` |
+| Communication range | 160 m | `property.uav.com_distance` |
+| Sampling interval | 1 s | `time.delta` |
+| Search / tracking steps | 100 / 150 | `time.step_max`, `tracking_step` |
+
+The default configuration uses [Init_UAV.m](Demo/Demo1/Init_UAV.m), [Init_TAR.m](Demo/Demo1/Init_TAR.m), and [Init_OBS.m](Demo/Demo1/Init_OBS.m). Keep their entries consistent with the object counts. The tracking loop expects an assignment for every UAV.
 
 
-**7.后续工作展望：**目前该项目在搜索阶段时并未考虑目标点运动的情况，这在一定程度上与实际问题产生了较大差距；并且在搜索阶段完成后才进行任务分配并跟踪，这在一定程度上造成了无人机资源的浪费。后续可以在搜索阶段加上目标点运动模型，在考虑目标点运动的情况下编写搜索代价函数以实现考虑目标点运动的多无人机协同搜索；此外，可以在无人机搜索到某一目标点时立即开始对该目标点的跟踪，以优化无人机的工作流程。
+## Code guide
+
+| Component | Where to start |
+| --- | --- |
+| Scenario setup and vehicle initialization | [Demo](Demo/) and [Function_Initiate](Function_Initiate/) |
+| Search control and vehicle dynamics | [UAV_Companion_Computer.m](Function_System/UAV_Companion_Computer.m) and [Function_System](Function_System/) |
+| Camera footprint and map updates | [Function_Search](Function_Search/) and [Function_Communication](Function_Communication/) |
+| Search optimization | [UAV planner](Function_Genetic_Algorithm/RH_PSO_UAV.m) and [gimbal planner](Function_Genetic_Algorithm/RH_PSO_GIMBAL.m) |
+| Tracking optimization | [UAV planner](Function_Genetic_Algorithm/UAV_PSO_tracking.m) and [gimbal planner](Function_Genetic_Algorithm/GIMBAL_PSO_tracking.m) |
+| Objective functions and plots | [Function_Objective](Function_Objective/) and [Function_Plot](Function_Plot/) |
+
+The default demo calls the PSO routines in `Function_Genetic_Algorithm/`. The [genetic algorithm implementation](Function_Genetic_Algorithm/RH_GA.m) and [multi_ga_search](multi_ga_search/) are separate from this execution path.
+
+## References
+
+Ning Sun and Zhenchang Liu, “Event-triggered hybrid model predictive control for multi-target search and tracking by UAV swarms,” manuscript under revision for the *Journal of the Franklin Institute*.
+
+```bibtex
+@unpublished{sun_event_triggered_mpc,
+  author = {Sun, Ning and Liu, Zhenchang},
+  title  = {Event-triggered hybrid model predictive control for multi-target search and tracking by {UAV} swarms},
+  note   = {Manuscript under revision for the Journal of the Franklin Institute}
+}
+```
+
+## License
+
+See the [GNU General Public License, version 3](LICENSE).

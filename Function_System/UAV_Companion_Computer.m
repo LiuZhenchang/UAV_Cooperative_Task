@@ -9,6 +9,8 @@
 %*****************************************************************
 
 function uav = UAV_Companion_Computer(time,i,UAV,TAR,OBS,property,map)
+% persistent best_individual_uav;
+
 uav=UAV(i);
 uav.search_count=uav.search_count+1;
 
@@ -20,9 +22,9 @@ end
 %% Conduct UAV search missions
 if uav.search_count*time.delta>=uav.search_interval         % Determine whether the UAV has started searching
     uav.search_num=uav.search_num+1;                        % Update UAV search number
-    if uav.expert_system
-        uav=Expert_System(uav,TAR);                         % Update UAV search parameters using expert systems
-    end
+    % if uav.expert_system  %权重调节由专家系统调整为模糊逻辑
+    %     uav=Expert_System(uav,TAR);                         % Update UAV search parameters using expert systems
+    % end
     if uav.task==1
         [uav,tar_find]=Search_Grid(uav,TAR);                % Perform a detection at the current position
         uav=Update_Search_Self(uav,time,tar_find);          % Update the search information of the UAV itself
@@ -30,9 +32,20 @@ if uav.search_count*time.delta>=uav.search_interval         % Determine whether 
     tic;
     % [obj_data,best_individual,uav]=...                      % Calculate action sequence
     %     RH_GA(uav,OBS);                                     % RH - Receding Horizon, GA - Genetic Algorithim
-    [obj_data,best_individual_uav,uav]=...                        % Calculate action sequence
-        RH_PSO_UAV(map,uav,OBS,property); 
-    [next_position,next_yaw,~,~,~,next_pitch]=Generate_Route_continous(uav,best_individual_uav,1);
+    
+    %再次规划的事件触发条件
+    [trigger_flag, ~] = check_trigger_conditions_search(i,UAV);
+    if trigger_flag
+        [~,uav]=...                        % Calculate action sequence
+            RH_PSO_UAV(map,uav,UAV,OBS,property,TAR,time,i); 
+        uav.trigger_interval_step=1;
+    else
+        uav.best_individual_uav(1:3*uav.param_GA.gene_length-3)=uav.best_individual_uav(4:3*uav.param_GA.gene_length);
+        uav.trigger_interval_step=uav.trigger_interval_step+1;
+    end
+
+    %此处只是生成一步，为的是给GIMBAL计算用
+    [next_position,next_yaw,~,~,~,next_pitch]=Generate_Route_continous(uav,uav.best_individual_uav,1);
     next_state.position=next_position;
     next_state.yaw=next_yaw;
     next_state.pitch=next_pitch;
@@ -41,11 +54,12 @@ if uav.search_count*time.delta>=uav.search_interval         % Determine whether 
     uav.history_calc_time(time.step,3)=...                  % Save current gene length
         uav.param_GA.gene_length;     
 
-    uav=Update_Search_CMD(uav,best_individual_uav);         % Update UAV search command to determine the next point to go to(基于position_series和yaw_series进行坐标更新)
-    uav.obj_data=obj_data;                                  % Save current objective function value
+    %这里是利用best_individual_uav生成无人机的路径
+    uav=Update_Search_CMD(uav,uav.best_individual_uav);         % Update UAV search command to determine the next point to go to(基于position_series和yaw_series进行坐标更新)
+    % uav.obj_data=obj_data;                                  % Save current objective function value
     uav.search_count=0;                                     % After executing a search, reset the counter to zero
-    uav.perdict_pos_other=uav.perdict_pos_other*0-1e5;      % Clear the pre planned search position of other UAVs
-    uav=UAV_Recorder(uav,best_individual_uav);                  % Save the current search information of the UAV
+    % uav.perdict_pos_other=uav.perdict_pos_other*0-1e5;      % Clear the pre planned search position of other UAVs
+    uav=UAV_Recorder(uav,uav.best_individual_uav);                  % Save the current search information of the UAV
     uav=Com_UAV(i,uav,UAV);                                 % Integrate information from current UAV and UAVs within communication range
 
     %% Generate warning and error messages
@@ -54,18 +68,19 @@ if uav.search_count*time.delta>=uav.search_interval         % Determine whether 
 
     % If the UAV approaches the boundary and generates warning information
     if uav.xg==1||uav.xg==xg_max||uav.yg==1||uav.yg==yg_max
-        [position_series,yaw_series,~]=...
-            Generate_Route(uav,best_individual_uav);
+        % [position_series,yaw_series,~]=...
+        %     Generate_Route(uav,best_individual_uav);  %此处只是产生以便下文输出未知序列，并未对位置序列进行更改
         fprintf('Boundary AlERT\n');
         fprintf('UAV Index = %d\n',i);
         fprintf('UAV Position = %d , %d\n',uav.xg,uav.yg);
         fprintf('Positon & Yaw Series = \n');
-        disp([position_series,yaw_series]);
+        % disp([position_series,yaw_series]);
     end
     
     % If the UAV exceeds the boundary and generates an alarm message
     if uav.xg<1||uav.xg>xg_max||uav.yg<1||uav.yg>yg_max
         fprintf('UAV Exceed Boundary\n');
+        uav.boundary_flag=1;
     end
 end
 end

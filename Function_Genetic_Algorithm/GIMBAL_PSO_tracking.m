@@ -1,10 +1,9 @@
-function  [best_individual,uav]=GIMBAL_PSO_tracking(UAV,i,TAR,property)
+function  [best_individual,uav]=GIMBAL_PSO_tracking(time,UAV,i,TAR,property)
     %% Para def
     uav=UAV(i);
     tar=TAR(uav.TAR_id);
     % fprintf('start solving gimbal pso...\n');
-    % N=uav.param_GA.gene_length;
-    N=10;
+    N=5;  %uav.param_GA.gene_length;
     
     % control constraint def
     pg_min=property.uav.p_g_lim(1);pg_max=property.uav.p_g_lim(2);
@@ -34,20 +33,26 @@ function  [best_individual,uav]=GIMBAL_PSO_tracking(UAV,i,TAR,property)
     penalty_factor = 1e2; 
     
     %% Optimization solve
-    fitnessFunc = @(individual) constrainted_fitness(individual, uav, N,tar,state_limits, penalty_factor);
+    fitnessFunc = @(individual) constrainted_fitness(individual, uav, N,tar,state_limits, penalty_factor,UAV);
     [best_individual, ~] = particleswarm(fitnessFunc, 3*N, lb, ub, options);
    
     %% next gimbal state cal
-    gimbal_series=Generate_Route_gimbal(uav,best_individual,1);
-    uav.phi_g_r=gimbal_series(1);
-    uav.theta_g_r=gimbal_series(2);
-    uav.psi_g_r=gimbal_series(3);
+    gimbal_series=Generate_Route_gimbal(uav,best_individual,N);
+    uav.phi_g_r=gimbal_series(1,1);
+    uav.theta_g_r=gimbal_series(1,2);
+    uav.psi_g_r=gimbal_series(1,3);
+    uav.predict_pos_gimbal=gimbal_series;
+
+    [~,~,J_G2,J_G3,J_G4] = Cost_Gimbal(uav,gimbal_series,tar,UAV);
+    uav.co_wei_record(12,time.step)=J_G2;
+    uav.co_wei_record(13,time.step)=J_G3;
+    uav.co_wei_record(14,time.step)=J_G4;
 end
     
 
 %% Cost def
-function fitness = constrainted_fitness(individual,uav,N, tar, state_limits,penalty_factor)
-    results = evaluate_individual(individual, uav, N, tar, state_limits);
+function fitness = constrainted_fitness(individual,uav,N, tar, state_limits,penalty_factor,UAV)
+    results = evaluate_individual(individual, uav, N, tar, state_limits,UAV);
     % constraint violation cal
     constraint_violation = sum(max(0, results.c));
     % cost cal
@@ -55,10 +60,10 @@ function fitness = constrainted_fitness(individual,uav,N, tar, state_limits,pena
 end
 
 %% Support function def
-function results=evaluate_individual(individual, uav, N, tar, state_limits)
+function results=evaluate_individual(individual, uav, N, tar, state_limits,UAV)
     gimbal_series = Generate_Route_gimbal(uav,individual,N);
-    obj_value = Cost_Gimbal(uav,gimbal_series,tar);
-    results.cost=500*obj_value;
+    [obj_value,~,~,~,~] = Cost_Gimbal(uav,gimbal_series,tar,UAV);
+    results.cost=obj_value;
     %constraint cal
     [results.c,results.ceq]=constraint_cal(gimbal_series,state_limits);
 end

@@ -14,7 +14,8 @@ obs_stru=struct(...                                 % Define obs structure
     'x',0,'y',0,...                                 % Obstacle position coordinate
     'psi',0,'speed','0',...                         % Obstacle heading angle and speed
     'r',0,...                                       % Obstacle radius
-    'history_position',zeros(600,2));
+    'history_position',zeros(600,2),...
+    'height',100);
 
 OBS(1:property_obs.num)=obs_stru;                   % Initialize obstacles structure array
 

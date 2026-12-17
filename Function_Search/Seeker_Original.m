@@ -11,6 +11,8 @@ switch uav.seeker_type
         % [cover_grid,cover_num]=Seeker_Center_Ellipse(uav);
     case 2
         [cover_grid,cover_num]=Seeker_Forward(uav);     % Field of View (forward rectangle)
+    case 3
+        [cover_grid, cover_num] = Conical_Seeker(uav);
 end
 end
 

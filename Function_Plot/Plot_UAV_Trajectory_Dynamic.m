@@ -24,11 +24,12 @@ grid on; hold on;
 scale = 1;
 
 % Define colors for UAVs
-uav_colors = [0, 1, 1;   % 'c' for UAV1
-              1, 1, 0;   % 'y' for UAV2
-              0, 1, 0;   % 'g' for UAV3
-              1, 0, 1;   % 'm' for UAV4
-              0, 0, 1];  % 'b' for UAV5
+uav_colors =  [0, 1, 1;   % 'c'
+              1, 1, 0;   % 'y'
+              0, 1, 0;   % 'g'
+              1, 0, 1;   % 'm'
+              0, 0, 1;   % 'b'
+              1, 0, 0];  % 'r' 
 
 %% Plot Static Objects (Targets and Obstacles)
 % Plot target positions

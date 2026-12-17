@@ -22,7 +22,8 @@ uav_colors = [0, 1, 1;   % 'c' for UAV1
               1, 1, 0;   % 'y' for UAV2
               0, 1, 0;   % 'g' for UAV3
               1, 0, 1;   % 'm' for UAV4
-              0, 0, 1];  % 'b' for UAV5
+              0, 0, 1;   % 'b' for UAV5
+              1, 0, 0];  % 'r' for UAV5
 
 %% Plot UAV Elliptical Projections
 dot_cover_handles = gobjects(uav_num,1);
@@ -32,16 +33,16 @@ for k = 1:uav_num
     end
     num_steps = size(UAV(k).search_state_history, 1);
     for n = 1:num_steps
-        a = UAV(k).search_ellipse_history(n,1);
-        b = UAV(k).search_ellipse_history(n,2);
+        % a = UAV(k).search_ellipse_history(n,1);
+        % b = UAV(k).search_ellipse_history(n,2);
         xc = UAV(k).search_state_history(n,1);
         yc = UAV(k).search_state_history(n,2);
-        rotation_angle = UAV(k).search_state_history(n,8);
+        % rotation_angle = UAV(k).search_state_history(n,8);
         t_ellipse = linspace(0, 2*pi, 100);
-        x_ellipse = xc + a*cos(t_ellipse)*cos(rotation_angle) - b*sin(t_ellipse)*sin(rotation_angle);
-        y_ellipse = yc + a*cos(t_ellipse)*sin(rotation_angle) + b*sin(t_ellipse)*cos(rotation_angle);
+        x_ellipse = xc + 50*cos(t_ellipse);
+        y_ellipse = yc + 50*sin(t_ellipse);
         h = patch(x_ellipse*scale, y_ellipse*scale, uav_colors(k,:), ...
-            'FaceAlpha', 0.25, 'EdgeColor', uav_colors(k,:), ...
+            'FaceAlpha', 0.25, 'EdgeColor', 'none', ...
             'DisplayName', sprintf('UAV%d Search Area', k));  % 设置 DisplayName
         if n == 1
             dot_cover_handles(k) = h;

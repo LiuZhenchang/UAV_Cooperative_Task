@@ -7,7 +7,7 @@
 %*******************************************************************************************
 
 function [cover_grid,cover_num] = Seeker_Center(uav)
-search_grid=10;                                      % Grid detection radius outside the grid where the UAV is located
+search_grid=14;                                      % Grid detection radius outside the grid where the UAV is located
 grid_size_standard=5;                               % Reference grid size
 search_grid=floor(search_grid*...
 grid_size_standard/uav.map_grid_size);

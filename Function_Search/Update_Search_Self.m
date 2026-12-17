@@ -20,7 +20,7 @@ if uav.search_num<row_num
     uav.search_coop(uav.search_num,4*(uav.index-1)+2)=uav.xsg;
     uav.search_coop(uav.search_num,4*(uav.index-1)+3)=uav.ysg;
     uav.search_coop(uav.search_num,4*(uav.index-1)+4)=uav.yaw;
-else
+else  
     for i=1:row_num
         uav.search_coop(i,4*(uav.index-1)+1)=...
             uav.search_self(uav.search_num-row_num+i,1);

@@ -44,7 +44,7 @@ for i=1:uav_num
 
         % Pretend that a drone is searching and updating search information in the area
         uav.yaw=uav.search_coop(j,4*(i-1)+4);
-        [cover_grid,cover_num]=Seeker(uav);
+        [cover_grid,cover_num]=Seeker(uav);  
         for k=1:cover_num
             xg=cover_grid(k,1);
             yg=cover_grid(k,2);
@@ -67,10 +67,10 @@ for i=1:uav_num
 
             if tar_flag
                 uav.proba(xg,yg)=Update_Probability(...
-                    uav.proba(xg,yg),pd,pf,1);
+                    uav.proba,xg,yg,pd,pf,1);
             else
                 uav.proba(xg,yg)=Update_Probability(...
-                    uav.proba(xg,yg),pd,pf,0);
+                    uav.proba,xg,yg,pd,pf,0);
             end
         end
     end

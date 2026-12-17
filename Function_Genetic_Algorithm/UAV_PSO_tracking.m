@@ -2,10 +2,21 @@
 % Discription:  Calculate action sequence of UAVs based on PSO algorithm
 %***********************************************************************************
 function [best_individual,uav] = UAV_PSO_tracking(UAV,i,TAR,property,map,OBS,time)
+
+uav=UAV(i);    
+tar=TAR(uav.TAR_id);
+
+%% 模糊权重调整
+    persistent track_adapter;
+    if isempty(track_adapter)
+        track_adapter=EnhancedUAVPathWeightFIS();
+    end
+    % 通过模糊逻辑得到被调整的权重
+    adjusted_weights = track_adapter.adjust_weights(UAV, i, tar, OBS,property); 
+    % adjusted_weights=0;
+
     %% Para def
-    uav=UAV(i);
-    tar=TAR(uav.TAR_id);
-    N=15;
+    N=5;  %uav.param_GA.gene_length;
     
     % control constraint def
     a_min=property.uav.acc_lim(1); a_max=property.uav.acc_lim(2);
@@ -15,7 +26,7 @@ function [best_individual,uav] = UAV_PSO_tracking(UAV,i,TAR,property,map,OBS,tim
     % state constraint def
     state_limits.x_lim = [map.x_min, map.x_max];
     state_limits.y_lim = [map.y_min, map.y_max];
-    state_limits.z_lim = [map.z_min, map.z_max];
+    state_limits.z_lim = [130, 170];
     state_limits.v_lim = property.uav.vel_lim;
     state_limits.theta_lim = property.uav.pitch_lim;
     state_limits.yaw_lim = property.uav.yaw_lim;
@@ -23,7 +34,7 @@ function [best_individual,uav] = UAV_PSO_tracking(UAV,i,TAR,property,map,OBS,tim
     % OBS data pre-processing
     if ~isempty(OBS)
         obs_pos = [OBS.x; OBS.y]'; 
-        obs_r = [OBS.r]';         
+        obs_r = [OBS.r]';        
     else
         obs_pos = [];
         obs_r = [];
@@ -48,24 +59,49 @@ function [best_individual,uav] = UAV_PSO_tracking(UAV,i,TAR,property,map,OBS,tim
     penalty_factor = 1e3; 
     
     % 
-    fitnessFunc = @(individual) constrained_fitness(individual, uav, N,tar, state_limits, obs_pos, obs_r, penalty_factor,map,time);
+    fitnessFunc = @(individual) constrained_fitness(individual, uav, N,tar, state_limits, OBS, penalty_factor,map,time, obs_pos, obs_r,adjusted_weights,UAV);
 
     %% PSO optimization
     [best_individual, ~] = particleswarm(fitnessFunc, 3*N, lb, ub, options);
     %% Result cal
-    [~,yaw_series,~,xyz,v_series,pitch_series]=Generate_Route_continous(uav,best_individual,1);
-    uav.xr=xyz(1);
-    uav.yr=xyz(2);
-    uav.zr=xyz(3);
+    [position_series, yaw_series, ~, xyz, v_series, pitch_series,u_for_uav]=Generate_Route_continous(uav,best_individual,N);
+    uav.xr=xyz(1,1);
+    uav.yr=xyz(1,2);
+    uav.zr=xyz(1,3);
     uav.vel_r=v_series(1);
     uav.theta_r=pitch_series(1);
     uav.yaw_r=yaw_series(1);
+    uav.predict_pos=xyz;
+    uav.predict_theta=pitch_series;
+    uav.predict_yaw=yaw_series;
+
+    tar_pred=TAR_update(tar,map,N,time);
+    xy_series = xyz(:, 1:2);
+    J7 = sum(abs((xy_series(:,1)-tar.xpred(:)).^2+(xy_series(:,2)-tar.ypred(:)).^2-100));  %无人机周围10m的空域
+    JC = J_C(uav, position_series);  %机间避撞
+    JD= (sum((xyz(:,3)-150).^2));  %高度保持
+    J_ob=J_obstacle(tar_pred,xyz,OBS);  %障碍物不阻碍视线
+    J_energy=sum(u_for_uav.^2,'all');  %能量效率代价
+    J_co_view=J_cooperative_view(uav,UAV,xy_series,tar_pred,N);  %协同视角覆盖
+
+    [~, ~,~,vel_magnitude] = cal_Acceleration(tar.history_position(end-2:end,:));
+    J_vel=sum((v_series-vel_magnitude(2)).^2);  %速度一致性
+    
+    uav.co_wei_record(7,time.step)=adjusted_weights.track*J7;
+    uav.co_wei_record(3,time.step)=-adjusted_weights.collision*JC;
+    uav.co_wei_record(6,time.step)=adjusted_weights.altitude*JD;
+    uav.co_wei_record(8,time.step)=adjusted_weights.vision*J_ob;
+    uav.co_wei_record(9,time.step)=adjusted_weights.energy*J_energy;
+    uav.co_wei_record(10,time.step)=adjusted_weights.co_view*J_co_view;
+    uav.co_wei_record(11,time.step)=adjusted_weights.velocity*J_vel;
+
+
 end
 
 %% Cost def
-function fitness = constrained_fitness(individual, uav, N, tar, state_limits, obs_pos, obs_r, penalty_factor,map,time)
+function fitness = constrained_fitness(individual, uav, N, tar, state_limits, OBS, penalty_factor,map,time, obs_pos, obs_r,adjusted_weights,UAV)
     
-    results = evaluate_individual(individual, uav, N, tar, state_limits, obs_pos, obs_r,map,time);
+    results = evaluate_individual(individual, uav, N, tar, state_limits, OBS,map,time, obs_pos, obs_r,adjusted_weights,UAV);
     
     % constraint violation cal
     constraint_violation = sum(max(0, results.c));
@@ -74,16 +110,50 @@ function fitness = constrained_fitness(individual, uav, N, tar, state_limits, ob
     fitness = results.cost + penalty_factor * constraint_violation;
 end
 
-%% 
-function results = evaluate_individual(individual, uav, N, tar, state_limits, obs_pos, obs_r,map,time)
-    [~, yaw_series, ~, xyz, v_series, pitch_series] = Generate_Route_continous(uav, individual, N);
+%% 跟踪阶段的适应度函数值计算
+function results = evaluate_individual(individual, uav, N, tar, state_limits, OBS,map,time, obs_pos, obs_r, adjusted_weights,UAV)
+    [position_series, yaw_series, ~, xyz, v_series, pitch_series,u_for_uav] = Generate_Route_continous(uav, individual, N);
     tar_pred=TAR_update(tar,map,N,time);
     xy_series = xyz(:, 1:2);
-    JA = sum((xy_series(:,1)-tar_pred.x_pred).^2+(xy_series(:,2)-tar_pred.y_pred).^2);
-    JC = J_C(uav, xy_series);
-    JD=-8e-1*(sum((xyz(:,3)-150).^2));
-    obj_value = -3*JA + 0.1*JC+JD;
-    results.cost = -obj_value; 
+    % [ rel_xy ] = ReferenceTrajectory(time.step,'c',-1,-1,-1,N,uav.index); 
+    J7 = sum(abs((xy_series(:,1)-tar.xpred(:)).^2+(xy_series(:,2)-tar.ypred(:)).^2-100));  %无人机周围10m的空域
+    JC = J_C(uav, position_series);  %机间避撞
+    JD= (sum((xyz(:,3)-150).^2));  %高度保持
+    J_ob=J_obstacle(tar_pred,xyz,OBS);  %障碍物不阻碍视线
+    J_energy=sum(u_for_uav.^2,'all');  %能量效率代价
+    J_co_view=J_cooperative_view(uav,UAV,xy_series,tar_pred,N);  %协同视角覆盖
+
+    [~, ~,~,vel_magnitude] = cal_Acceleration(tar.history_position(end-2:end,:));
+    J_vel=sum((v_series-vel_magnitude(2)).^2);  %速度一致性
+    J_angle_vel=0;  %环航跟踪目标
+    tar_pos_est_vel=[tar.history_position(end-2:end,:);[tar.xpred(:),tar.ypred(:)]];  %用于预测目标速度的目标位置序列
+    if vel_magnitude(2)<state_limits.v_lim(1) && vel_magnitude(2)<uav.vel
+        J_vel=sum((v_series-state_limits.v_lim(1)).^2);
+
+        rel_pos=[xyz(:,1)-tar.xpred(:),xyz(:,2)-tar.ypred(:)];
+        
+        for cir_i=1:N
+            [~, ~,vel_estimated_tar,~] = cal_Acceleration(tar_pos_est_vel(cir_i+1:cir_i+3,:));
+            circum_vel(cir_i,:)=v_series(cir_i)*[cos(pitch_series(cir_i))*cos(yaw_series(cir_i)),cos(pitch_series(cir_i))*cos(yaw_series(cir_i))]-vel_estimated_tar(2,:);  %环绕速度
+            circum_vel_mag(cir_i)=norm(circum_vel(cir_i,:));            
+            rel_dist=norm(rel_pos(cir_i));
+            circum_angle_vel_expected(cir_i)=circum_vel_mag(cir_i)/rel_dist;
+        end
+        rel_pos_prev=[xy_series(:,1)-tar_pred.xpred,xy_series(:,2)-tar_pred.ypred];
+
+        rel_angle=atan2(rel_pos(2),rel_pos(1));
+        for i=1:N
+            rel_angle_prev(i)=atan2(rel_pos_prev(i,2),rel_pos_prev(i,1));
+            if i==1
+                angle_diff(i) = angdiff(rel_angle_prev(i), rel_angle);
+            else
+                angle_diff(i) = angdiff(rel_angle_prev(i), rel_angle_prev(i-1));
+            end
+        end
+        J_angle_vel=sum((angle_diff(:)-circum_angle_vel_expected(:)).^2);
+    end
+    obj_value = -adjusted_weights.track*J7 -adjusted_weights.altitude*JD+adjusted_weights.collision*JC-adjusted_weights.vision*J_ob-adjusted_weights.circular*J_angle_vel-adjusted_weights.velocity*J_vel-adjusted_weights.energy*J_energy-adjusted_weights.co_view*J_co_view;
+    results.cost = -obj_value;   
 
     % constraint cal
     [results.c, results.ceq] = vectorized_constraints(N, xyz, v_series, pitch_series, yaw_series, state_limits, obs_pos, obs_r, uav);
@@ -94,7 +164,7 @@ function [c, ceq] = vectorized_constraints(~, xyz, v_series, pitch_series, yaw_s
     % state_constraint cal
     c = 100*[
         max(v_series - limits.v_lim(2), 0)/(limits.v_lim(2)-5);
-        max(5 - v_series, 0)/(limits.v_lim(2)-5);
+        max(limits.v_lim(1) - v_series, 0)/(limits.v_lim(1)-5);
         max(pitch_series - limits.theta_lim(2), 0)/(limits.theta_lim(2)-limits.theta_lim(1));
         max(limits.theta_lim(1) - pitch_series, 0)/(limits.theta_lim(2)-limits.theta_lim(1));
         max(yaw_series - limits.yaw_lim(2), 0)/(limits.yaw_lim(2)-limits.yaw_lim(1));

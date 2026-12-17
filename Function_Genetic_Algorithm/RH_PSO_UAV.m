@@ -1,8 +1,8 @@
 %**********************************************************************************
 % Discription:  Calculate action sequence of UAVs based on PSO algorithm
 %***********************************************************************************
-function [obj_data,best_individual,uav] = RH_PSO_UAV(map,uav,OBS,property)
-    % fprintf('start solving uav pso...\n');
+function [obj_data,uav] = RH_PSO_UAV(map,uav,UAV,OBS,property,tar,time,i)
+% fprintf('start solving uav pso...\n');
     %% Para def
     N=uav.param_GA.gene_length;
     % N=3;
@@ -10,6 +10,15 @@ function [obj_data,best_individual,uav] = RH_PSO_UAV(map,uav,OBS,property)
     w_JA2=uav.w_JA2*uav.k_wJA2;
     w_JB=uav.w_JB;
     w_JC=uav.w_JC*uav.k_wJC;
+
+    % 模糊权重调整
+    persistent fuzzy_adapter;
+    if isempty(fuzzy_adapter)
+        fuzzy_adapter=SearchPhaseWeightFIS();
+    end
+    % 通过模糊逻辑得到被调整的权重
+    adjusted_weights = fuzzy_adapter.adjust_weights(uav,UAV, i, time); 
+    % adjusted_weights=0;
     
     % control constraint def
     a_min=property.uav.acc_lim(1); a_max=property.uav.acc_lim(2);
@@ -53,36 +62,65 @@ function [obj_data,best_individual,uav] = RH_PSO_UAV(map,uav,OBS,property)
     
     % 
     fitnessFunc = @(individual) constrained_fitness(individual, ...
-        uav, N, w_JA1, w_JA2, w_JB, w_JC, state_limits, obs_pos, obs_r, penalty_factor);
+        uav, N, w_JA1, w_JA2, w_JB, w_JC, state_limits, obs_pos, obs_r, penalty_factor,tar,adjusted_weights);
 
     %% PSO optimization
     [best_individual, ~] = particleswarm(fitnessFunc, 3*N, lb, ub, options);
     
     %% Result cal
-    [position_series,yaw_series,~,xyz,v_series,pitch_series]=Generate_Route_continous(uav,best_individual,N);
+    [position_series, yaw_series,~,xyz,v_series,pitch_series]=Generate_Route_continous(uav,best_individual,N);
+
     uav.vel_r=v_series(1);
     uav.theta_r=pitch_series(1);
     uav.zr=xyz(1,3);
-    xy_series=position_series(:,1:3);
-    detect_table=Detect_Cover_Grid(uav,xy_series,yaw_series);
+    uav.best_individual_uav=best_individual;
+    % xy_series=position_series(:,1:3);
+    % detect_table=Detect_Cover_Grid(uav,xy_series,yaw_series);
     % detect_table=Detect_Cover_Grid_Modified(uav,position_series,yaw_series,pitch_series);
-    [JA1,JA2]=J_A(detect_table);
-    JB=J_B(best_individual);
-    JC=J_C(uav,xy_series);
-    
-     obj_data=[JA1,  JA1,    JA1,    w_JA1;...
-              JA2,  JA2,    JA2,    w_JA2;...
-              JB,   JB,     JB,     w_JB;...
-              JC,   JC,     JC,     w_JC];
+    % [JA1,JA2]=J_A(detect_table);
+    % JB=J_B(best_individual);
+    % JC=J_C(uav,xy_series);
+    % 
+    %  obj_data=[JA1,  JA1,    JA1,    w_JA1;...
+    %           JA2,  JA2,    JA2,    w_JA2;...
+    %           JB,   JB,     JB,     w_JB;...
+    %           JC,   JC,     JC,     w_JC];
+    obj_data=1;
+
+    if uav.TAR_id~=0
+        tar=tar(uav.TAR_id);
+        J7 = sum((xyz(:,1)-tar.x).^2+(xyz(:,2)-tar.y).^2);
+        JD= -8e-1*(sum((xyz(:,3)-150).^2));
+        uav.co_wei_record(7,time.step)=J7;
+        uav.co_wei_record(6,time.step)=-JD;
+    else
+        xy_series = position_series(:, 1:3);
+        detect_table = Detect_Cover_Grid(uav, xy_series, yaw_series);
+        % detect_table = Detect_Cover_Grid_Modified(uav, position_series, yaw_series,pitch_series);
+        [JA1, JA2] = J_A(detect_table);  %当网格目标存在概率>0.8，认为目标被发现，此时该网格在JA1的计算中目标存在概率记为0，鼓励探索其他区域
+        % JB = J_B(individual);
+        JC = J_C(uav, xy_series);
+        J5=J_5(uav,position_series);  %促进通信距离内的无人机协同搜索
+        J6=J_6(uav,position_series);  %抑制通信距离内的无人机视场重叠
+        JD=-8e-1*(sum((xyz(:,3)-150).^2));
+        
+        uav.co_wei_record(1,time.step)=-adjusted_weights.w_JA1*JA1;
+        uav.co_wei_record(2,time.step)=-adjusted_weights.w_JA2*JA2;
+        uav.co_wei_record(3,time.step)=-adjusted_weights.w_JC*JC;
+        uav.co_wei_record(4,time.step)=adjusted_weights.w_J5*J5;
+        uav.co_wei_record(5,time.step)=adjusted_weights.w_J6*J6;
+        uav.co_wei_record(6,time.step)=-adjusted_weights.w_JD*JD;
+    end
+
 end
 
 %% Cost def
 function fitness = constrained_fitness(individual, uav, N, ...
-    w_JA1, w_JA2, w_JB, w_JC, state_limits, obs_pos, obs_r, penalty_factor)
+    w_JA1, w_JA2, w_JB, w_JC, state_limits, obs_pos, obs_r, penalty_factor,tar,adjusted_weights)
     
    
     results = evaluate_individual(individual, uav, N, ...
-        w_JA1, w_JA2, w_JB, w_JC, state_limits, obs_pos, obs_r);
+        w_JA1, w_JA2, w_JB, w_JC, state_limits, obs_pos, obs_r,tar,adjusted_weights);
     
     % constraint violation cal
     constraint_violation = sum(max(0, results.c));
@@ -92,17 +130,27 @@ function fitness = constrained_fitness(individual, uav, N, ...
 end
 
 %% 
-function results = evaluate_individual(individual, uav, N, w_JA1, w_JA2, ~, ~, state_limits, obs_pos, obs_r)
+function results = evaluate_individual(individual, uav, N, w_JA1, w_JA2, ~, ~, state_limits, obs_pos, obs_r,tar,adjusted_weights)
     [position_series, yaw_series, ~, xyz, v_series, pitch_series] = Generate_Route_continous(uav, individual, N);
-    xy_series = position_series(:, 1:3);
-    detect_table = Detect_Cover_Grid(uav, xy_series, yaw_series);
-    % detect_table = Detect_Cover_Grid_Modified(uav, position_series, yaw_series,pitch_series);
-    [JA1, JA2] = J_A(detect_table);
-    % JB = J_B(individual);
-    JC = J_C(uav, xy_series);
-    % JD=-8e-6*(sum((xyz(:,3)-200).^2));
-    obj_value = 8*w_JA1*JA1 + 1*w_JA2*JA2 + 4*JC;
-    results.cost = -obj_value; 
+    if uav.TAR_id~=0
+        tar=tar(uav.TAR_id);
+        J7 = sum((xyz(:,1)-tar.x).^2+(xyz(:,2)-tar.y).^2);
+        JD= -8e-1*(sum((xyz(:,3)-150).^2));
+        results.cost = -JD+J7;
+    else
+        xy_series = position_series(:, 1:3);
+        detect_table = Detect_Cover_Grid(uav, xy_series, yaw_series);
+        % detect_table = Detect_Cover_Grid_Modified(uav, position_series, yaw_series,pitch_series);
+        [JA1, JA2] = J_A(detect_table);  %当网格目标存在概率>0.8，认为目标被发现，此时该网格在JA1的计算中目标存在概率记为0，鼓励探索其他区域
+        % JB = J_B(individual);
+        JC = J_C(uav, xy_series);
+        J5=J_5(uav,position_series);  %促进通信距离内的无人机协同搜索
+        J6=J_6(uav,position_series);  %抑制通信距离内的无人机视场重叠
+        JD=-8e-1*(sum((xyz(:,3)-150).^2));
+    
+        obj_value = adjusted_weights.w_JA1*JA1 + adjusted_weights.w_JA2*JA2 + adjusted_weights.w_JC*JC-adjusted_weights.w_J5*J5-adjusted_weights.w_J6*J6+adjusted_weights.w_JD*JD;
+        results.cost = -obj_value;
+    end
 
     % constraint cal
     [results.c, results.ceq] = vectorized_constraints(N, xyz, v_series, pitch_series, yaw_series, state_limits, obs_pos, obs_r, uav);
@@ -140,9 +188,9 @@ function [c, ceq] = vectorized_constraints(~, xyz, v_series, pitch_series, yaw_s
         boundary_penalties(in_margin_indices) = penalty_strength * (1./d_in_margin - 1/margin).^2;
     end
     
-    out_of_bounds_indices = min_d <= 0;
+    out_of_bounds_indices = (min_d <= 0);
     if any(out_of_bounds_indices)
-        boundary_penalties(out_of_bounds_indices) = 1e9;
+        boundary_penalties(out_of_bounds_indices) = abs(min_d(out_of_bounds_indices)).*1e9;
     end
 
     c = [c; boundary_penalties];
@@ -158,3 +206,4 @@ function [c, ceq] = vectorized_constraints(~, xyz, v_series, pitch_series, yaw_s
     
     ceq = [];
 end
+
