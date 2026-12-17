@@ -5,12 +5,12 @@ A MATLAB simulation of cooperative search, target assignment, and camera-based t
 [Quick start](#quick-start) · [Mission walkthrough](#mission-walkthrough) · [Scenario settings](#scenario-settings) · [Code guide](#code-guide) · [References](#references)
 
 <p align="center">
-  <a href="Demo/A15.mp4"><img src="Demo/A15.gif" width="100%" alt="Top-down view of UAV trajectories and camera coverage" /></a><br />
+  <a href="Demo/A15.mp4"><img src="Demo/A15.gif" width="80%" alt="Top-down view of UAV trajectories and camera coverage" /></a><br />
   <a href="Demo/A15.mp4">2D coverage and trajectories</a>
 </p>
 
 <p align="center">
-  <a href="Demo/A16.mp4"><img src="Demo/A16.gif" width="100%" alt="3D view of UAV flight paths and obstacles" /></a><br />
+  <a href="Demo/A16.mp4"><img src="Demo/A16.gif" width="80%" alt="3D view of UAV flight paths and obstacles" /></a><br />
   <a href="Demo/A16.mp4">3D flight paths</a>
 </p>
 
