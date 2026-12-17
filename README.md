@@ -4,11 +4,16 @@ A MATLAB simulation of cooperative search, target assignment, and camera-based t
 
 [Quick start](#quick-start) · [Mission walkthrough](#mission-walkthrough) · [Scenario settings](#scenario-settings) · [Code guide](#code-guide) · [References](#references)
 
-[![Cooperative search trajectories from Demo 1](Demo/Demo1/results/UAV_Trajectory.png)](Demo/Demo1/results/UAV_Trajectory.png)
+<p align="center">
+  <a href="Demo/A15.mp4"><img src="Demo/A15.gif" width="49%" alt="Top-down view of UAV trajectories and camera coverage" /></a>
+  <a href="Demo/A16.mp4"><img src="Demo/A16.gif" width="49%" alt="3D view of UAV flight paths and obstacles" /></a>
+</p>
 
-**Mission videos** · [A15 (MP4, 6.2 MB)](Demo/A15.mp4) · [A16 (MP4, 6.9 MB)](Demo/A16.mp4)
+<p align="center">
+  <a href="Demo/A15.mp4">2D coverage and trajectories</a> · <a href="Demo/A16.mp4">3D flight paths</a>
+</p>
 
-The videos are prerecorded examples. Download them if GitHub does not offer inline playback.
+Select either preview to open the full-resolution MP4. These recordings illustrate a separate mission scenario from the four-UAV demo below.
 
 ## Quick start
 
@@ -49,7 +54,7 @@ Plot_UAV_Animation(map, GS, UAV_Coordinate, TAR, OBS)
 | --- | --- |
 | ![Saved probability map](Demo/Demo1/results/Probability_Data.png) | ![Saved uncertainty map](Demo/Demo1/results/Uncertainty_Data.png) |
 
-These figures are stored in [Demo 1 results](Demo/Demo1/results/). Individual runs may differ because the optimizer uses random samples.
+See the [saved trajectory plot](Demo/Demo1/results/UAV_Trajectory.png) alongside the [Demo 1 results](Demo/Demo1/results/). Individual runs may differ because the optimizer uses random samples.
 
 ## Scenario settings
 
