@@ -27,7 +27,7 @@ classdef SearchPhaseWeightFIS
         end
         
         function obj = setup_simplified_fis(obj)
-            % fuzzy logic system（3 Input 6 output）
+            % Fuzzy inference system with three inputs and six outputs
             
             %% === Define input (3 input) ===
             

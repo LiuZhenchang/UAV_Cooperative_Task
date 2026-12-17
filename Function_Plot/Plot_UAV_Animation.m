@@ -38,7 +38,7 @@ uav_colors = [0, 1, 1;   % 'c'
 %% MODIFIED SECTION: Initialize plot objects and prepare for detailed legend
 all_legend_handles = [];
 
-% Plot OBS 障碍物初始位置
+% Plot the initial obstacle positions.
 % if exist('OBS', 'var') && ~isempty(OBS)
 %     numObs = length(OBS);
 %     for j = 1:numObs
@@ -46,7 +46,7 @@ all_legend_handles = [];
 %         [xo, yo, zo] = cylinder(obs.r, 50);
 %         xo = xo + obs.x; yo = yo + obs.y; zo = zo * 100;
 %         temp_cyl = surf(ax, xo, yo, zo, 'FaceColor', [0.6 0.6 0.6], 'FaceAlpha', 0.2, 'EdgeColor', 'black');
-%         if j == 1  %仅第一个障碍物显示图例
+%         if j == 1  % Include only the first obstacle in the legend.
 %             set(temp_cyl, 'DisplayName', 'Obstacle');
 %             all_legend_handles(end+1) = temp_cyl;
 %         else
@@ -133,17 +133,17 @@ for t = 1:max_search_steps
                     end
                     new_patch(i) = patch(ax, x_e, y_e, uav_colors(i,:), 'FaceAlpha', 0.4, 'EdgeColor', 'k', 'LineWidth', 1, 'HandleVisibility', 'off');
                 else
-                    %圆锥形搜索视野显示
+                    % Draw the conical search field of view.
                     uav_yaw=uav(i).search_state_history(t, 5);
                     half_fov=deg2rad(120)/2;
                     angles = linspace(uav_yaw - half_fov, uav_yaw + half_fov, 100);
     
-                    % 圆锥边界点坐标
-                    max_range=150;  %150米
+                    % Compute the cone boundary coordinates.
+                    max_range=150;  % 150 m
                     x_cone = [xc, xc + max_range * cos(angles)];
                     y_cone = [yc, yc + max_range * sin(angles)];
                         
-                    % 闭合多边形（添加起点形成闭合区域）
+                    % Repeat the first vertex to close the polygon.
                     x_patch = [x_cone, xc];
                     y_patch = [y_cone, yc];
                         
@@ -160,7 +160,7 @@ for t = 1:max_search_steps
             set(target_points(k), 'XData', target_traj_hist(end,1), 'YData', target_traj_hist(end,2), 'ZData', target_traj_hist(end,3));
         end
     end
-    %绘制动态障碍物
+    % Plot moving obstacles.
     for j = 1:numObs
         obs = OBS(j);
         [xo, yo, zo] = cylinder(obs.r, 50);
@@ -169,7 +169,7 @@ for t = 1:max_search_steps
             delete(new_surf(j));
         end
         new_surf(j) = surf(ax, xo, yo, zo, 'FaceColor', '#9d8252', 'FaceAlpha', 0.2);
-        if j == 1 %仅第一个障碍物显示图例
+        if j == 1 % Include only the first obstacle in the legend.
             set(new_surf(j), 'DisplayName', 'Obstacle');
             all_legend_handles(end+1) = new_surf(j);
         else

@@ -6,12 +6,12 @@ function [best_individual,uav] = UAV_PSO_tracking(UAV,i,TAR,property,map,OBS,tim
 uav=UAV(i);    
 tar=TAR(uav.TAR_id);
 
-%% 模糊权重调整
+%% Adjust objective weights using fuzzy logic
     persistent track_adapter;
     if isempty(track_adapter)
         track_adapter=EnhancedUAVPathWeightFIS();
     end
-    % 通过模糊逻辑得到被调整的权重
+    % Compute the adjusted weights with the fuzzy inference system.
     adjusted_weights = track_adapter.adjust_weights(UAV, i, tar, OBS,property); 
     % adjusted_weights=0;
 
@@ -77,15 +77,15 @@ tar=TAR(uav.TAR_id);
 
     tar_pred=TAR_update(tar,map,N,time);
     xy_series = xyz(:, 1:2);
-    J7 = sum(abs((xy_series(:,1)-tar.xpred(:)).^2+(xy_series(:,2)-tar.ypred(:)).^2-100));  %无人机周围10m的空域
-    JC = J_C(uav, position_series);  %机间避撞
-    JD= (sum((xyz(:,3)-150).^2));  %高度保持
-    J_ob=J_obstacle(tar_pred,xyz,OBS);  %障碍物不阻碍视线
-    J_energy=sum(u_for_uav.^2,'all');  %能量效率代价
-    J_co_view=J_cooperative_view(uav,UAV,xy_series,tar_pred,N);  %协同视角覆盖
+    J7 = sum(abs((xy_series(:,1)-tar.xpred(:)).^2+(xy_series(:,2)-tar.ypred(:)).^2-100));  % Penalize deviations from a horizontal target distance of 10 m.
+    JC = J_C(uav, position_series);  % Inter-UAV collision avoidance
+    JD= (sum((xyz(:,3)-150).^2));  % Altitude regulation
+    J_ob=J_obstacle(tar_pred,xyz,OBS);  % Penalize obstacles that block the line of sight to the target.
+    J_energy=sum(u_for_uav.^2,'all');  % Control effort cost
+    J_co_view=J_cooperative_view(uav,UAV,xy_series,tar_pred,N);  % Cooperative viewing coverage
 
     [~, ~,~,vel_magnitude] = cal_Acceleration(tar.history_position(end-2:end,:));
-    J_vel=sum((v_series-vel_magnitude(2)).^2);  %速度一致性
+    J_vel=sum((v_series-vel_magnitude(2)).^2);  % Speed matching
     
     uav.co_wei_record(7,time.step)=adjusted_weights.track*J7;
     uav.co_wei_record(3,time.step)=-adjusted_weights.collision*JC;
@@ -110,23 +110,23 @@ function fitness = constrained_fitness(individual, uav, N, tar, state_limits, OB
     fitness = results.cost + penalty_factor * constraint_violation;
 end
 
-%% 跟踪阶段的适应度函数值计算
+%% Evaluate the tracking fitness function
 function results = evaluate_individual(individual, uav, N, tar, state_limits, OBS,map,time, obs_pos, obs_r, adjusted_weights,UAV)
     [position_series, yaw_series, ~, xyz, v_series, pitch_series,u_for_uav] = Generate_Route_continous(uav, individual, N);
     tar_pred=TAR_update(tar,map,N,time);
     xy_series = xyz(:, 1:2);
     % [ rel_xy ] = ReferenceTrajectory(time.step,'c',-1,-1,-1,N,uav.index); 
-    J7 = sum(abs((xy_series(:,1)-tar.xpred(:)).^2+(xy_series(:,2)-tar.ypred(:)).^2-100));  %无人机周围10m的空域
-    JC = J_C(uav, position_series);  %机间避撞
-    JD= (sum((xyz(:,3)-150).^2));  %高度保持
-    J_ob=J_obstacle(tar_pred,xyz,OBS);  %障碍物不阻碍视线
-    J_energy=sum(u_for_uav.^2,'all');  %能量效率代价
-    J_co_view=J_cooperative_view(uav,UAV,xy_series,tar_pred,N);  %协同视角覆盖
+    J7 = sum(abs((xy_series(:,1)-tar.xpred(:)).^2+(xy_series(:,2)-tar.ypred(:)).^2-100));  % Penalize deviations from a horizontal target distance of 10 m.
+    JC = J_C(uav, position_series);  % Inter-UAV collision avoidance
+    JD= (sum((xyz(:,3)-150).^2));  % Altitude regulation
+    J_ob=J_obstacle(tar_pred,xyz,OBS);  % Penalize obstacles that block the line of sight to the target.
+    J_energy=sum(u_for_uav.^2,'all');  % Control effort cost
+    J_co_view=J_cooperative_view(uav,UAV,xy_series,tar_pred,N);  % Cooperative viewing coverage
 
     [~, ~,~,vel_magnitude] = cal_Acceleration(tar.history_position(end-2:end,:));
-    J_vel=sum((v_series-vel_magnitude(2)).^2);  %速度一致性
-    J_angle_vel=0;  %环航跟踪目标
-    tar_pos_est_vel=[tar.history_position(end-2:end,:);[tar.xpred(:),tar.ypred(:)]];  %用于预测目标速度的目标位置序列
+    J_vel=sum((v_series-vel_magnitude(2)).^2);  % Speed matching
+    J_angle_vel=0;  % Initialize the cost for orbiting the target.
+    tar_pos_est_vel=[tar.history_position(end-2:end,:);[tar.xpred(:),tar.ypred(:)]];  % Combine past and predicted target positions to estimate target velocity.
     if vel_magnitude(2)<state_limits.v_lim(1) && vel_magnitude(2)<uav.vel
         J_vel=sum((v_series-state_limits.v_lim(1)).^2);
 
@@ -134,7 +134,7 @@ function results = evaluate_individual(individual, uav, N, tar, state_limits, OB
         
         for cir_i=1:N
             [~, ~,vel_estimated_tar,~] = cal_Acceleration(tar_pos_est_vel(cir_i+1:cir_i+3,:));
-            circum_vel(cir_i,:)=v_series(cir_i)*[cos(pitch_series(cir_i))*cos(yaw_series(cir_i)),cos(pitch_series(cir_i))*cos(yaw_series(cir_i))]-vel_estimated_tar(2,:);  %环绕速度
+            circum_vel(cir_i,:)=v_series(cir_i)*[cos(pitch_series(cir_i))*cos(yaw_series(cir_i)),cos(pitch_series(cir_i))*cos(yaw_series(cir_i))]-vel_estimated_tar(2,:);  % Velocity relative to the target during orbiting
             circum_vel_mag(cir_i)=norm(circum_vel(cir_i,:));            
             rel_dist=norm(rel_pos(cir_i));
             circum_angle_vel_expected(cir_i)=circum_vel_mag(cir_i)/rel_dist;

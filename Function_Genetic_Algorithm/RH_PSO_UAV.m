@@ -11,12 +11,12 @@ function [obj_data,uav] = RH_PSO_UAV(map,uav,UAV,OBS,property,tar,time,i)
     w_JB=uav.w_JB;
     w_JC=uav.w_JC*uav.k_wJC;
 
-    % 模糊权重调整
+    % Adjust objective weights using fuzzy logic
     persistent fuzzy_adapter;
     if isempty(fuzzy_adapter)
         fuzzy_adapter=SearchPhaseWeightFIS();
     end
-    % 通过模糊逻辑得到被调整的权重
+    % Compute the adjusted weights with the fuzzy inference system.
     adjusted_weights = fuzzy_adapter.adjust_weights(uav,UAV, i, time); 
     % adjusted_weights=0;
     
@@ -97,11 +97,11 @@ function [obj_data,uav] = RH_PSO_UAV(map,uav,UAV,OBS,property,tar,time,i)
         xy_series = position_series(:, 1:3);
         detect_table = Detect_Cover_Grid(uav, xy_series, yaw_series);
         % detect_table = Detect_Cover_Grid_Modified(uav, position_series, yaw_series,pitch_series);
-        [JA1, JA2] = J_A(detect_table);  %当网格目标存在概率>0.8，认为目标被发现，此时该网格在JA1的计算中目标存在概率记为0，鼓励探索其他区域
+        [JA1, JA2] = J_A(detect_table);  % To encourage exploration, the intended rule treats cells with probability above 0.8 as detected and excludes them from JA1.
         % JB = J_B(individual);
         JC = J_C(uav, xy_series);
-        J5=J_5(uav,position_series);  %促进通信距离内的无人机协同搜索
-        J6=J_6(uav,position_series);  %抑制通信距离内的无人机视场重叠
+        J5=J_5(uav,position_series);  % Encourage cooperation among UAVs within communication range.
+        J6=J_6(uav,position_series);  % Reduce field-of-view overlap among UAVs within communication range.
         JD=-8e-1*(sum((xyz(:,3)-150).^2));
         
         uav.co_wei_record(1,time.step)=-adjusted_weights.w_JA1*JA1;
@@ -141,11 +141,11 @@ function results = evaluate_individual(individual, uav, N, w_JA1, w_JA2, ~, ~, s
         xy_series = position_series(:, 1:3);
         detect_table = Detect_Cover_Grid(uav, xy_series, yaw_series);
         % detect_table = Detect_Cover_Grid_Modified(uav, position_series, yaw_series,pitch_series);
-        [JA1, JA2] = J_A(detect_table);  %当网格目标存在概率>0.8，认为目标被发现，此时该网格在JA1的计算中目标存在概率记为0，鼓励探索其他区域
+        [JA1, JA2] = J_A(detect_table);  % To encourage exploration, the intended rule treats cells with probability above 0.8 as detected and excludes them from JA1.
         % JB = J_B(individual);
         JC = J_C(uav, xy_series);
-        J5=J_5(uav,position_series);  %促进通信距离内的无人机协同搜索
-        J6=J_6(uav,position_series);  %抑制通信距离内的无人机视场重叠
+        J5=J_5(uav,position_series);  % Encourage cooperation among UAVs within communication range.
+        J6=J_6(uav,position_series);  % Reduce field-of-view overlap among UAVs within communication range.
         JD=-8e-1*(sum((xyz(:,3)-150).^2));
     
         obj_value = adjusted_weights.w_JA1*JA1 + adjusted_weights.w_JA2*JA2 + adjusted_weights.w_JC*JC-adjusted_weights.w_J5*J5-adjusted_weights.w_J6*J6+adjusted_weights.w_JD*JD;

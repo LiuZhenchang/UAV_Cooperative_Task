@@ -81,7 +81,7 @@ property.obs.r_lim = [20,80];                               % Obstacle radius li
 
 % Define genetic algorithm parameters
 property.GA.population_num = 100;                           % population number
-property.GA.gene_length = 5;                                % Gene length，ultimately determined by the expert system
+property.GA.gene_length = 5;                                % The expert system determines the final gene length.
 property.GA.mp = 0.5;                                       % mutation probability
 property.GA.cp = 0.5;                                       % cross probability
 property.GA.iteration = 50;                                 % maximum generation number
@@ -144,7 +144,7 @@ for step=1:time.step_max
                 UAV_Coordinate = TaskAllocation(UAV_Coordinate,TAR,j,OBS,expected_track_num(j));
             end
         end
-        if UAV_Coordinate(i).TAR_id~=0 && norm([UAV_Coordinate(i).x-TAR(UAV_Coordinate(i).TAR_id).x,UAV_Coordinate(i).y-TAR(UAV_Coordinate(i).TAR_id).y])<200  %根据任务分配结果决定执行跟踪还是搜索
+        if UAV_Coordinate(i).TAR_id~=0 && norm([UAV_Coordinate(i).x-TAR(UAV_Coordinate(i).TAR_id).x,UAV_Coordinate(i).y-TAR(UAV_Coordinate(i).TAR_id).y])<200  % Select tracking or search based on target assignment and distance.
             % Predict target position  
             if isnan(kalman_filter(i).x(1)) && isnan(kalman_filter(i).x(2))
                 kalman_filter(i).x= [TAR(UAV_Coordinate(i).TAR_id).x; TAR(UAV_Coordinate(i).TAR_id).y; 0; 0];

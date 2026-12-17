@@ -57,7 +57,7 @@ end
 %% Support function def
 function results=evaluate_individual(individual, uav, N, w_JA1, w_JA2, state_limits,next_state)
     gimbal_series = Generate_Route_gimbal(uav,individual,N);
-    %% 基于Dected_Cover_Grid重写逻辑
+    %% Evaluate coverage using Detect_Cover_Grid_gimbal
     detect_table_gimbal = Detect_Cover_Grid_gimbal(uav,gimbal_series,next_state); %such as
     [JA1, JA2] = J_A(detect_table_gimbal);
     obj_value = 2*w_JA1*JA1 + 1.2*w_JA2*JA2;

@@ -43,7 +43,7 @@ for k = 1:uav_num
         y_ellipse = yc + 50*sin(t_ellipse);
         h = patch(x_ellipse*scale, y_ellipse*scale, uav_colors(k,:), ...
             'FaceAlpha', 0.25, 'EdgeColor', 'none', ...
-            'DisplayName', sprintf('UAV%d Search Area', k));  % 设置 DisplayName
+            'DisplayName', sprintf('UAV%d Search Area', k));  % Set the legend label.
         if n == 1
             dot_cover_handles(k) = h;
         end
@@ -81,7 +81,7 @@ for i = 1:obs_num
         'FontSize',12, 'Color','k');
 end
 
-%% Plot UAV trajectories (新增部分)
+%% Plot UAV trajectories
 traj_handles = gobjects(uav_num,1);
 for k = 1:uav_num
     if isempty(UAV(k).search_state_history)
@@ -90,7 +90,7 @@ for k = 1:uav_num
     Traj_x = UAV(k).search_state_history(:,1);
     Traj_y = UAV(k).search_state_history(:,2);
     Traj_z = UAV(k).search_state_history(:,3);
-    % 保存句柄并设置 DisplayName
+    % Store the graphics handle and set its legend label.
     traj_handles(k) = plot3(Traj_x*scale, Traj_y*scale, Traj_z, '-', ...
         'Color', uav_colors(k,:), 'LineWidth', 2, ...
         'DisplayName', sprintf('UAV%d Trajectory', k));
@@ -106,8 +106,8 @@ ylim([map.y_min*scale, map.y_max*scale]);
 view([30,80]);
 box on; grid on;
 
-%% 自动图例
-% 只收集有效句柄
+%% Build the legend automatically
+% Collect only valid graphics handles.
 all_handles = [traj_handles; dot_cover_handles; dot_tar; cyl_obs];
 valid = isgraphics(all_handles);
 legend(all_handles(valid), 'Location','eastoutside', ...

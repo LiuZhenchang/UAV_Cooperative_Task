@@ -53,7 +53,7 @@ for i=1:uav_num
 
             % Check if there is a target in the grid
             for m=1:tar_num
-                tar_flag=0;                                     % 0 no target，1 has target
+                tar_flag=0;                                     % 0 indicates no target, 1 indicates a target.
                 tar_grid_x=uav.target_info(m,2);                % Calculate target x position in grid coordinate
                 tar_grid_y=uav.target_info(m,3);                % Calculate target y position in grid coordinate
                 if tar_grid_x==xg&&tar_grid_y==yg

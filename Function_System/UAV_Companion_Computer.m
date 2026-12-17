@@ -22,7 +22,7 @@ end
 %% Conduct UAV search missions
 if uav.search_count*time.delta>=uav.search_interval         % Determine whether the UAV has started searching
     uav.search_num=uav.search_num+1;                        % Update UAV search number
-    % if uav.expert_system  %权重调节由专家系统调整为模糊逻辑
+    % if uav.expert_system  % Fuzzy logic replaces the expert system for weight adjustment.
     %     uav=Expert_System(uav,TAR);                         % Update UAV search parameters using expert systems
     % end
     if uav.task==1
@@ -33,7 +33,7 @@ if uav.search_count*time.delta>=uav.search_interval         % Determine whether 
     % [obj_data,best_individual,uav]=...                      % Calculate action sequence
     %     RH_GA(uav,OBS);                                     % RH - Receding Horizon, GA - Genetic Algorithim
     
-    %再次规划的事件触发条件
+    % Check whether an event requires replanning.
     [trigger_flag, ~] = check_trigger_conditions_search(i,UAV);
     if trigger_flag
         [~,uav]=...                        % Calculate action sequence
@@ -44,7 +44,7 @@ if uav.search_count*time.delta>=uav.search_interval         % Determine whether 
         uav.trigger_interval_step=uav.trigger_interval_step+1;
     end
 
-    %此处只是生成一步，为的是给GIMBAL计算用
+    % Predict one step ahead for the gimbal planner.
     [next_position,next_yaw,~,~,~,next_pitch]=Generate_Route_continous(uav,uav.best_individual_uav,1);
     next_state.position=next_position;
     next_state.yaw=next_yaw;
@@ -54,8 +54,8 @@ if uav.search_count*time.delta>=uav.search_interval         % Determine whether 
     uav.history_calc_time(time.step,3)=...                  % Save current gene length
         uav.param_GA.gene_length;     
 
-    %这里是利用best_individual_uav生成无人机的路径
-    uav=Update_Search_CMD(uav,uav.best_individual_uav);         % Update UAV search command to determine the next point to go to(基于position_series和yaw_series进行坐标更新)
+    % Generate the UAV path from best_individual_uav.
+    uav=Update_Search_CMD(uav,uav.best_individual_uav);         % Update the next waypoint using position_series and yaw_series.
     % uav.obj_data=obj_data;                                  % Save current objective function value
     uav.search_count=0;                                     % After executing a search, reset the counter to zero
     % uav.perdict_pos_other=uav.perdict_pos_other*0-1e5;      % Clear the pre planned search position of other UAVs
@@ -69,7 +69,7 @@ if uav.search_count*time.delta>=uav.search_interval         % Determine whether 
     % If the UAV approaches the boundary and generates warning information
     if uav.xg==1||uav.xg==xg_max||uav.yg==1||uav.yg==yg_max
         % [position_series,yaw_series,~]=...
-        %     Generate_Route(uav,best_individual_uav);  %此处只是产生以便下文输出未知序列，并未对位置序列进行更改
+        %     Generate_Route(uav,best_individual_uav);  % Generate the sequence for later output without modifying the stored positions.
         fprintf('Boundary AlERT\n');
         fprintf('UAV Index = %d\n',i);
         fprintf('UAV Position = %d , %d\n',uav.xg,uav.yg);
